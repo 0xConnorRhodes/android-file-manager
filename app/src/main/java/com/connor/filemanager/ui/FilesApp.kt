@@ -1,0 +1,253 @@
+package com.connor.filemanager.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.connor.filemanager.AppViewModel
+import com.connor.filemanager.DialogState
+import com.connor.filemanager.fs.Location
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+private val WIDE_BREAKPOINT = 700.dp
+
+@Composable
+fun FilesApp(vm: AppViewModel) {
+    val ui by vm.ui.collectAsState()
+    val snackbarHost = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val storageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { vm.setStorageGranted() }
+
+    // Ask for All Files Access once when missing.
+    LaunchedEffect(ui.storagePermissionMissing) {
+        if (ui.storagePermissionMissing) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+            )
+            runCatching { storageLauncher.launch(intent) }
+        }
+    }
+
+    // Snackbar text from view model.
+    LaunchedEffect(Unit) {
+        vm.ui.collectLatest { state ->
+            state.snackbar?.let {
+                snackbarHost.showSnackbar(it, withDismissAction = true)
+                vm.snackbarShown()
+            }
+        }
+    }
+
+    // Refresh both panels whenever the app returns to the foreground (app
+    // switch, home screen, lock screen, etc.) so folder contents are never
+    // stale. The first ON_RESUME is skipped: the view model already lists
+    // both panels at startup.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var started = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (started) vm.refreshAll()
+                started = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val active = ui.activePanel
+    val panel = ui.panels[active]
+    val drawerState = rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+
+    // Back: close wizard/drawer, else navigate the active panel up; exit only at a root.
+    val backConsumed = ui.wizardOpen || drawerState.isOpen ||
+        panel.location.path.isNotEmpty() && panel.location.path != "/"
+    androidx.activity.compose.BackHandler(enabled = backConsumed) {
+        when {
+            ui.wizardOpen -> vm.closeWizard()
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            else -> vm.up(active)
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            AppDrawer(
+                ui = ui,
+                localFree = ui.localFree,
+                localTotal = ui.localTotal,
+                onOpenLocal = { vm.openLocal(); scope.launch { drawerState.close() } },
+                onOpenConnection = { vm.openConnection(it); scope.launch { drawerState.close() } },
+                onAddConnection = { vm.openWizard(); scope.launch { drawerState.close() } },
+                onDeleteConnection = { vm.deleteConnection(it) },
+                onClose = { scope.launch { drawerState.close() } },
+            )
+        },
+    ) {
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = {
+            if (panel.selecting) {
+                SelectionTopBar(
+                    count = panel.selection.size,
+                    onClose = { vm.clearSelection(active) },
+                    onSelectAll = { vm.selectAll(active) },
+                    onInvert = { vm.invertSelection(active) },
+                )
+            } else {
+                FilesTopBar(
+                    title = folderTitle(vm, panel),
+                    subtitle = countsSubtitle(panel),
+                    sort = ui.sort,
+                    onSort = { vm.setSort(it) },
+                    onMenu = { scope.launch { drawerState.open() } },
+                    onSelectAll = { vm.selectAll(active) },
+                    onRefresh = { vm.refresh(active) },
+                    onNewFolder = { vm.createFolder(active) },
+                    onNewFile = { vm.createFile(active) },
+                    onNewConnection = { vm.openWizard() },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (!panel.selecting) {
+                val clip = ui.clipboard
+                if (clip != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        ClipboardChip(clip, onClear = { vm.clearClipboard() })
+                        Spacer(Modifier.height(8.dp))
+                        ExtendedFloatingActionButton(
+                            onClick = { vm.paste(active) },
+                            modifier = Modifier.semantics { contentDescription = "Paste" },
+                            icon = { Icon(Icons.Filled.ContentPaste, null) },
+                            text = { Text(if (clip.move) "Paste (move)" else "Paste") },
+                        )
+                    }
+                } else {
+                    FabSpeedDial(
+                        onNewFolder = { vm.createFolder(active) },
+                        onNewFile = { vm.createFile(active) },
+                        onNewConnection = { vm.openWizard() },
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            if (panel.selecting) {
+                SelectionBottomBar(
+                    single = ui.panels[active].selection.size == 1,
+                    onCut = { vm.cut(active) },
+                    onCopy = { vm.copy(active) },
+                    onDelete = { vm.confirmDelete(active) },
+                    onRename = { vm.rename(active, vm.selectedEntries(active).firstOrNull() ?: return@SelectionBottomBar) },
+                )
+            } else {
+                OpsOverlay(vm)
+            }
+        },
+    ) { padding ->
+        BoxWithConstraints(Modifier.padding(padding)) {
+            val wide = maxWidth >= WIDE_BREAKPOINT
+            if (wide) {
+                Row {
+                    PanelView(vm, 0, Modifier.weight(1f), focused = active == 0)
+                    VerticalDivider()
+                    PanelView(vm, 1, Modifier.weight(1f), focused = active == 1)
+                }
+            } else {
+                val pagerState = rememberPagerState(initialPage = 0) { 2 }
+                LaunchedEffect(ui.activePanel) {
+                    if (pagerState.currentPage != ui.activePanel) pagerState.scrollToPage(ui.activePanel)
+                }
+                LaunchedEffect(pagerState.currentPage) { vm.setActive(pagerState.currentPage) }
+                Column {
+                    HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+                        PanelView(vm, page, Modifier.fillMaxSize(), focused = active == page)
+                    }
+                    PagerDots(
+                        count = 2,
+                        selected = pagerState.currentPage,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
+                    )
+                }
+            }
+        }
+    }
+    }
+
+    when (val d = ui.dialog) {
+        is DialogState.NewFolder -> NameDialog(
+            title = "New folder", initial = "New folder", confirm = "Create",
+            onDismiss = { vm.dismissDialog() },
+            onConfirm = { vm.applyCreate(d.panel, it, folder = true) },
+        )
+        is DialogState.NewFile -> NameDialog(
+            title = "New file", initial = "new.txt", confirm = "Create",
+            onDismiss = { vm.dismissDialog() },
+            onConfirm = { vm.applyCreate(d.panel, it, folder = false) },
+        )
+        is DialogState.Rename -> NameDialog(
+            title = "Rename", initial = d.entry.name, confirm = "Rename",
+            onDismiss = { vm.dismissDialog() },
+            onConfirm = { vm.applyRename(d.panel, d.entry, it) },
+        )
+        is DialogState.ConfirmDelete -> ConfirmDialog(
+            title = "Delete ${ui.panels[d.panel].selection.size} item(s)?",
+            message = "Deleted items cannot be recovered.",
+            onDismiss = { vm.dismissDialog() },
+            onConfirm = { vm.deleteSelected(d.panel) },
+        )
+        null -> {}
+    }
+
+    if (ui.wizardOpen) {
+        ConnectionWizard(
+            onClose = { vm.closeWizard() },
+            onSaveAndOpen = { conn, hostKey -> vm.saveAndOpen(conn, hostKey) },
+        )
+    }
+}
+
+@Composable
+private fun folderTitle(vm: AppViewModel, panel: com.connor.filemanager.PanelState): String =
+    if (panel.location.path.isEmpty() || panel.location.path == "/") vm.connectionName(panel.location.connId)
+    else Location.nameOf(panel.location.path)
+
+@Composable
+private fun countsSubtitle(panel: com.connor.filemanager.PanelState): String {
+    val folders = panel.entries.count { it.dir }
+    val files = panel.entries.count { !it.dir }
+    return when {
+        panel.loading -> "Loading…"
+        panel.error != null -> panel.error ?: ""
+        folders == 0 && files == 0 -> "Empty"
+        else -> buildString {
+            append(if (folders == 1) "1 folder" else "$folders folders")
+            if (files > 0) append(", ${if (files == 1) "1 file" else "$files files"}")
+        }
+    }
+}

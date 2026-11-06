@@ -1,0 +1,289 @@
+package com.connor.filemanager.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.connor.filemanager.AppViewModel
+import com.connor.filemanager.PanelState
+import com.connor.filemanager.fs.FsEntry
+import com.connor.filemanager.fs.Location
+import com.connor.filemanager.humanDate
+import com.connor.filemanager.humanSize
+import com.connor.filemanager.ApkIcon
+import com.connor.filemanager.installApk
+import com.connor.filemanager.iconFor
+
+/** One file panel: breadcrumbs + list (or loading/error/empty states). */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun PanelView(vm: AppViewModel, index: Int, modifier: Modifier, focused: Boolean) {
+    val ui by vm.ui.collectAsState()
+    val panel = ui.panels[index]
+
+    Column(modifier) {
+        Breadcrumbs(vm, index, panel, focused)
+        PullToRefreshBox(
+            isRefreshing = panel.refreshing,
+            // minIndicatorMs guarantees the refreshing-true state survives one
+            // frame; otherwise the arrow sticks permanently (see AppViewModel).
+            onRefresh = { vm.refresh(index, showLoading = false, minIndicatorMs = 400) },
+        ) {
+            when {
+                panel.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                // verticalScroll lets the pull gesture work on error/empty
+                // screens too, where there'd otherwise be nothing scrollable.
+                panel.error != null -> Box(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
+                        Text(panel.error ?: "Error", style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { vm.refresh(index) }) { Text("Retry") }
+                    }
+                }
+                panel.entries.isEmpty() -> Box(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.Folder, null,
+                            tint = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.size(96.dp),
+                        )
+                        Text(
+                            "No content here",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+                else -> EntryList(vm, index, panel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused: Boolean) {
+    val connName = vm.connectionName(panel.location.connId)
+    val crumbs = buildList {
+        add(connName to "")
+        val path = panel.location.path.trim('/')
+        var acc = ""
+        if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
+            for (seg in path.split('/').filter { it.isNotEmpty() }) {
+                acc = Location.joinPath(acc, seg)
+                add(seg to acc)
+            }
+        }
+    }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(crumbs.size) {
+        if (crumbs.isNotEmpty()) listState.scrollToItem(crumbs.size - 1)
+    }
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.lazy.LazyRow(
+                state = listState,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            ) {
+                items(crumbs) { crumb ->
+                    val isCurrent = crumb.second == panel.location.path ||
+                        (crumb.second.isEmpty() && (panel.location.path.isEmpty() || panel.location.path == "/"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                crumb.first.uppercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isCurrent || focused) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (crumb != crumbs.last()) {
+                            Icon(
+                                Icons.Filled.ChevronRight, null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            // Pinned up-one-level button; hidden at a connection root, where
+            // the back gesture already does nothing.
+            if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
+                VerticalDivider(Modifier.height(24.dp), color = MaterialTheme.colorScheme.outline)
+                IconButton(onClick = { vm.up(index) }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        Icons.Filled.ArrowUpward, "Up one level",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EntryList(vm: AppViewModel, index: Int, panel: PanelState) {
+    val context = LocalContext.current
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(panel.entries, key = { it.path }) { entry ->
+            val selected = entry.path in panel.selection
+            val isLocalApk = !entry.dir &&
+                entry.name.endsWith(".apk", ignoreCase = true) &&
+                panel.location.connId == Location.LOCAL_ID
+            EntryRow(
+                entry = entry,
+                selected = selected,
+                showApkIcon = isLocalApk,
+                onClick = {
+                    vm.setActive(index)
+                    if (panel.selecting) {
+                        vm.toggleSelect(index, entry.path)
+                    } else if (entry.dir) {
+                        vm.navigate(index, panel.location.copy(path = entry.path))
+                    } else if (isLocalApk) {
+                        installApk(context, entry)?.let { vm.snackbar(it) }
+                    } else {
+                        vm.snackbar("Can't open \"${entry.name}\" yet")
+                    }
+                },
+                onLongClick = {
+                    vm.setActive(index)
+                    vm.toggleSelect(index, entry.path)
+                },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EntryRow(
+    entry: FsEntry,
+    selected: Boolean,
+    showApkIcon: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(if (entry.dir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (showApkIcon) {
+                ApkIcon(entry, Modifier.size(44.dp))
+            } else {
+                Icon(
+                    iconFor(entry),
+                    null,
+                    tint = if (entry.dir) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSecondary,
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                entry.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                when {
+                    !entry.dir -> humanSize(entry.size)
+                    entry.childCount == null -> "Directory"
+                    entry.childCount == 0 -> "Empty"
+                    else -> "${entry.childCount} item(s)"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            humanDate(entry.mtimeMs),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (selected) {
+            Icon(
+                Icons.Filled.CheckCircle, null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun PagerDots(count: Int, selected: Int, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .size(if (i == selected) 10.dp else 8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (i == selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline
+                    )
+            )
+        }
+    }
+}
