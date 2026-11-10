@@ -3,7 +3,6 @@ package com.connor.filemanager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Icon
@@ -19,6 +18,7 @@ import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import android.util.LruCache
 import com.connor.filemanager.fs.FsEntry
+import com.connor.filemanager.fs.LocalFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,7 +31,7 @@ private val apkIconCache = LruCache<String, ImageBitmap>(128)
 private fun apkIcon(context: Context, entry: FsEntry): ImageBitmap? {
     val key = "${entry.path}|${entry.mtimeMs}"
     apkIconCache.get(key)?.let { return it }
-    val file = File(Environment.getExternalStorageDirectory(), entry.path.trimStart('/'))
+    val file = LocalFs.absFile(entry.path)
     return try {
         val pm = context.packageManager
         val info = pm.getPackageArchiveInfo(file.absolutePath, 0) ?: return null
@@ -68,7 +68,7 @@ fun ApkIcon(entry: FsEntry, modifier: Modifier = Modifier) {
  *  "install unknown apps" settings screen when sideloading isn't
  *  allowed yet; returns an error message or null. */
 fun installApk(context: Context, entry: FsEntry): String? {
-    val file = File(Environment.getExternalStorageDirectory(), entry.path.trimStart('/'))
+    val file = LocalFs.absFile(entry.path)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     if (!context.packageManager.canRequestPackageInstalls()) {
         return try {

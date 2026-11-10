@@ -3,6 +3,8 @@ package com.connor.filemanager.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import com.connor.filemanager.shareEntries
+import com.connor.filemanager.shareableEntries
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -160,6 +162,8 @@ fun FilesApp(vm: AppViewModel) {
             if (panel.selecting) {
                 SelectionBottomBar(
                     single = ui.panels[active].selection.size == 1,
+                    canShare = shareableEntries(panel.location.connId, vm.selectedEntries(active)).isNotEmpty(),
+                    onShare = { shareEntries(context, panel.location.connId, vm.selectedEntries(active)) },
                     onCut = { vm.cut(active) },
                     onCopy = { vm.copy(active) },
                     onDelete = { vm.confirmDelete(active) },

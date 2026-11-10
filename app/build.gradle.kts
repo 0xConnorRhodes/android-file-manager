@@ -97,4 +97,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    // Robolectric: the mockable android.jar throws on every call, so tests
+    // that build real Intents / query MimeTypeMap need the JVM android runtime.
+    testImplementation("org.robolectric:robolectric:4.15.1")
 }

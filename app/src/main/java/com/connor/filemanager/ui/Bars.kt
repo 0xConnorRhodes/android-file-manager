@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material3.*
 import androidx.compose.runtime.collectAsState
@@ -200,10 +201,14 @@ fun SelectionTopBar(
     )
 }
 
-/** The bottom action bar: cut, copy, delete, rename. */
+/** The bottom action bar: cut, copy, share, delete, rename. Share only
+ *  appears when the selection holds something shareable (a local file);
+ *  rename stays single-selection only, as before. */
 @Composable
 fun SelectionBottomBar(
     single: Boolean,
+    canShare: Boolean,
+    onShare: () -> Unit,
     onCut: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
@@ -216,6 +221,7 @@ fun SelectionBottomBar(
         ) {
             BarAction(Icons.Filled.ContentCut, "Cut", onCut)
             BarAction(Icons.Filled.ContentCopy, "Copy", onCopy)
+            if (canShare) BarAction(Icons.Filled.Share, "Share", onShare)
             BarAction(Icons.Filled.Delete, "Delete", onDelete)
             if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename)
         }

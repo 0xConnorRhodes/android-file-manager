@@ -13,10 +13,7 @@ import java.io.OutputStream
 class LocalFs : Fs {
     override val displayName: String = "Internal Memory"
 
-    private fun file(path: String): File {
-        val base = Environment.getExternalStorageDirectory()
-        return if (path == "/") base else File(base, path.trimStart('/'))
-    }
+    private fun file(path: String): File = absFile(path)
 
     override suspend fun list(path: String): List<FsEntry> {
         val dir = file(path)
@@ -90,6 +87,14 @@ class LocalFs : Fs {
     }
 
     companion object {
+        /** Absolute on-disk file for a listing path (the storage root itself
+         *  for "/"). Single source of truth for entries → java.io.File so
+         *  FileProvider consumers (share, apk install) agree with LocalFs. */
+        fun absFile(path: String): File {
+            val base = Environment.getExternalStorageDirectory()
+            return if (path == "/") base else File(base, path.trimStart('/'))
+        }
+
         fun available(): Boolean = Environment.getExternalStorageDirectory().let {
             it != null && it.exists() && it.canRead()
         }
