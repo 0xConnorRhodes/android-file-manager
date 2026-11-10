@@ -22,6 +22,9 @@ long_press_text() { # TEXT, press-and-hold at the node's center
 
 # ---------- setup ----------
 diag "granting all-files access + pushing share fixtures"
+# Fresh app state every run: panel locations persist in DataStore, so a
+# reused AVD would relaunch straight into the previous folder.
+adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 printf 'share fixture one\n' | adb_e shell 'cat > /storage/emulated/0/Download/share-one.txt'
