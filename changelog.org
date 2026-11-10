@@ -1,0 +1,32 @@
+* Share action in the selection bar
+<2026-11-10 Tue>
+
+Long-press selection now offers Share (between Copy and Delete) in the
+bottom action bar. Local regular files go to the system share sheet via
+the chooser intent: ACTION_SEND for one file, ACTION_SEND_MULTIPLE for
+several, always FileProvider content URIs (never file://) with
+FLAG_GRANT_READ_URI_PERMISSION. MIME types: the file's real type for a
+single share; for multiple, the exact common type, else the shared
+category ("image/*"), else "*/*".
+
+Directories and remote (SFTP) entries are excluded from a mixed
+selection (a directory has no single stream to hand off; SFTP files
+have no local path for the FileProvider). A selection with nothing
+shareable hides Share entirely, same conditional pattern as Rename
+(single-selection only).
+
+- Bars.kt: selection bar actions now share the row width by weight.
+  Five labeled buttons (Cut Copy Share Delete Rename) overflowed a
+  1080px phone bar under SpaceEvenly, Rename rendered icon-only and
+  half off-screen, caught by reading the e2e screenshots (the
+  uiautomator dump stayed green).
+- LocalFs.absFile() is now the single entries → java.io.File mapping;
+  installApk uses it too (same behavior, one source of truth).
+- Tests: ShareMimeTest (common-mime rules, shareable filtering, pure
+  JVM) and ShareIntentTest (Robolectric: action choice, stream extras,
+  read grant, extension → MIME).
+- e2e: new 02-share.sh, long-press one file → Share offered; add a
+  second → still offered; tap → the system chooser renders its
+  "Sharing 2 files" headline; back dismisses it and the selection
+  survives. Robolectric was added to the app's test deps for the
+  android.*-touching tests.
