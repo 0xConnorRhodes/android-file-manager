@@ -48,8 +48,10 @@ e2e_screenshot "02-share-offered-multi"
 
 diag "tap Share → system share sheet (chooser) appears"
 e2e_tap_text "Share"
-# The chooser header carries the title the app chose for the multi-share.
-e2e_wait_text "Share 2 files" 20
+# API 35's chooser (com.android.intentresolver) renders its own headline
+# from the payload, "Sharing 2 files" proves the sheet got both streams;
+# the app-passed title is ignored on this OS level.
+e2e_wait_text "Sharing 2 files" 20
 e2e_screenshot "03-share-sheet"
 
 diag "dismiss the sheet without sending"
