@@ -203,7 +203,9 @@ fun SelectionTopBar(
 
 /** The bottom action bar: cut, copy, share, delete, rename. Share only
  *  appears when the selection holds something shareable (a local file);
- *  rename stays single-selection only, as before. */
+ *  rename stays single-selection only, as before. Actions share the width
+ *  by weight, five labeled buttons overflow a 1080px phone bar otherwise
+ *  (Rename rendered icon-only and half off-screen, e2e screenshot caught it). */
 @Composable
 fun SelectionBottomBar(
     single: Boolean,
@@ -217,23 +219,31 @@ fun SelectionBottomBar(
     Surface(shadowElevation = 8.dp) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            BarAction(Icons.Filled.ContentCut, "Cut", onCut)
-            BarAction(Icons.Filled.ContentCopy, "Copy", onCopy)
-            if (canShare) BarAction(Icons.Filled.Share, "Share", onShare)
-            BarAction(Icons.Filled.Delete, "Delete", onDelete)
-            if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename)
+            BarAction(Icons.Filled.ContentCut, "Cut", onCut, Modifier.weight(1f))
+            BarAction(Icons.Filled.ContentCopy, "Copy", onCopy, Modifier.weight(1f))
+            if (canShare) BarAction(Icons.Filled.Share, "Share", onShare, Modifier.weight(1f))
+            BarAction(Icons.Filled.Delete, "Delete", onDelete, Modifier.weight(1f))
+            if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun BarAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+private fun BarAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 4.dp),
+    ) {
         Icon(icon, null)
         Spacer(Modifier.width(6.dp))
-        Text(label)
+        Text(label, maxLines = 1)
     }
 }
 
