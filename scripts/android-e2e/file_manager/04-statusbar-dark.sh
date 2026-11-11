@@ -19,6 +19,7 @@ PKG="${E2E_PKG:?}"
 export PATH="/run/current-system/sw/bin:$PATH"
 
 restore() { adb_e shell cmd uimode night no; }
+diag() { echo "[file_manager-statusbar] $*"; }
 fail() { echo "e2e: FAIL, $*" >&2; restore; exit 1; }
 trap restore EXIT
 
