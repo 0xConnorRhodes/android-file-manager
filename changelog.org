@@ -1,3 +1,39 @@
+* Mini player for local audio files
+<2026-11-10 Tue>
+
+Tapping a local audio file (mp3, m4a/aac, ogg/opus, flac, wav) now starts
+in-app playback in a docked mini player instead of the "Can't open yet"
+snackbar. Replaces any current track (no queue). The bar sits in the
+Scaffold bottomBar slot: rounded-top surface, blue progress line with thumb
+along its top edge, the same yellow AudioFile artwork circle as the list
+rows, name + "m:ss / m:ss", pause, and stop. Pager dots reflow above it and
+the FAB moves up, same as for the selection bar.
+
+- Tapping the bar opens an expanded bottom-sheet player (ModalBottomSheet):
+  big artwork, name, "size · EXT · folder" meta, draggable seek slider with
+  times, big pause, X dismisses back to the mini bar without stopping
+  playback. Scrubbing is sheet-only; the mini bar's progress line is a
+  display-only indicator.
+- Multi-select keeps the player visible, stacked above the selection action
+  bar (Connor's pick over hiding it). When no selection is active the player
+  docks at the very bottom edge above the OpsOverlay transfer card.
+- Background: in-app only. ON_STOP (home, app switch, screen off) pauses;
+  ON_PAUSE deliberately not used so in-app dialogs and the share sheet don't
+  interrupt. No foreground service, no notification. Audio focus requested
+  (USAGE_MEDIA/MUSIC, AUDIOFOCUS_GAIN); non-duck losses pause playback.
+- Local files only: remote (SFTP) audio taps get a "not supported yet"
+  snackbar, gated the same way shareableEntries gates Share. Corrupt
+  files surface a "Can't play ..." snackbar and dismiss the player.
+- Deleting or moving the playing file stops the player (hooked into the
+  delete/paste success callbacks); renaming it re-points the player at the
+  new path and keeps playback.
+- PlayerController (play/) holds all state in the AppViewModel, so
+  fold/unfold (handled via configChanges) and panel navigation never drop
+  playback. Unit tests: PlayerControllerTest (fake engine: replace, pause,
+  seek clamp, ticker, stopIfPlaying, focus loss, rename) + PlayerFormatTest
+  (extensions, m:ss clock). e2e: 03-player.sh seeds real WAVs + a corrupt
+  mp3 and walks the whole flow including multi-select and delete-stops.
+
 * Share action in the selection bar
 <2026-11-10 Tue>
 

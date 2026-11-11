@@ -2,6 +2,7 @@ package com.connor.filemanager
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.media.AudioManager
 import com.connor.filemanager.data.ConnectionsRepo
 import com.connor.filemanager.data.PanelLocationsRepo
 import com.connor.filemanager.data.SortPrefsRepo
@@ -13,6 +14,9 @@ import com.connor.filemanager.fs.Location
 import com.connor.filemanager.fs.SortOptions
 import com.connor.filemanager.fs.sortedForDisplay
 import com.connor.filemanager.ops.TransferEngine
+import com.connor.filemanager.play.AndroidAudioFocus
+import com.connor.filemanager.play.AndroidMediaEngine
+import com.connor.filemanager.play.PlayerController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,10 +73,20 @@ class AppViewModel(
     val engine: TransferEngine,
     private val panelLocations: PanelLocationsRepo,
     private val sortPrefs: SortPrefsRepo,
+    audio: AudioManager? = null,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
+
+    /** In-app audio playback (mini player). Focus is optional so tests can
+     *  construct the VM without an AudioManager. */
+    val player = PlayerController(
+        scope = viewModelScope,
+        engine = AndroidMediaEngine(),
+        focus = audio?.let { AndroidAudioFocus(it) },
+        onError = { message -> snackbar(message) },
+    )
 
     init {
         viewModelScope.launch {
@@ -276,6 +290,9 @@ class AppViewModel(
                         snackbar(
                             "${if (clip.move) "Moved" else "Copied"} ${clip.entries.size} item(s)"
                         )
+                        // A successful move removed the sources; the player
+                        // can't keep playing a file that no longer exists.
+                        if (clip.move) player.stopIfPlaying(clip.entries.map { it.path })
                         _ui.value = _ui.value.copy(clipboard = null)
                     }
                     refresh(panel)
@@ -308,7 +325,11 @@ class AppViewModel(
                 snackbar(e.message ?: "Unknown storage"); return@launch
             }
             engine.delete(fs, entries) { err ->
-                if (err != null) snackbar("Delete failed: $err") else snackbar("Deleted ${entries.size} item(s)")
+                if (err != null) snackbar("Delete failed: $err") else {
+                    snackbar("Deleted ${entries.size} item(s)")
+                    // Deleted files can't keep playing.
+                    player.stopIfPlaying(entries.map { it.path })
+                }
                 refresh(panel)
             }
         }
@@ -326,6 +347,10 @@ class AppViewModel(
                 val loc = _ui.value.panels[panel].location
                 registry.ensureRegistered(loc.connId)
                 registry.get(loc.connId).rename(entry, newName)
+                // The playing track moved on disk; keep playback alive under
+                // the new identity.
+                val newPath = entry.path.substringBeforeLast('/') + "/" + newName
+                player.onEntryRenamed(entry.path, newPath, newName)
                 refresh(panel)
             } catch (e: Exception) {
                 snackbar("Rename failed: ${e.message}")

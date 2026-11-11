@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.connor.filemanager.AppViewModel
 import com.connor.filemanager.DialogState
 import com.connor.filemanager.fs.Location
+import com.connor.filemanager.humanSize
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -67,13 +68,20 @@ fun FilesApp(vm: AppViewModel) {
     // switch, home screen, lock screen, etc.) so folder contents are never
     // stale. The first ON_RESUME is skipped: the view model already lists
     // both panels at startup.
+    // Playback is in-app only: ON_STOP (home screen, app switch, screen off)
+    // pauses the mini player. ON_PAUSE is intentionally not used, in-app
+    // dialogs and the share sheet must not interrupt playback.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         var started = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (started) vm.refreshAll()
-                started = true
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (started) vm.refreshAll()
+                    started = true
+                }
+                Lifecycle.Event.ON_STOP -> vm.player.pause()
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -83,6 +91,8 @@ fun FilesApp(vm: AppViewModel) {
     val active = ui.activePanel
     val panel = ui.panels[active]
     val drawerState = rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val playerUi by vm.player.state.collectAsState()
+    var playerSheetOpen by remember { mutableStateOf(false) }
 
     // Back: close wizard/drawer, else navigate the active panel up; exit only at a root.
     val backConsumed = ui.wizardOpen || drawerState.isOpen ||
@@ -159,18 +169,38 @@ fun FilesApp(vm: AppViewModel) {
             }
         },
         bottomBar = {
-            if (panel.selecting) {
-                SelectionBottomBar(
-                    single = ui.panels[active].selection.size == 1,
-                    canShare = shareableEntries(panel.location.connId, vm.selectedEntries(active)).isNotEmpty(),
-                    onShare = { shareEntries(context, panel.location.connId, vm.selectedEntries(active)) },
-                    onCut = { vm.cut(active) },
-                    onCopy = { vm.copy(active) },
-                    onDelete = { vm.confirmDelete(active) },
-                    onRename = { vm.rename(active, vm.selectedEntries(active).firstOrNull() ?: return@SelectionBottomBar) },
-                )
-            } else {
-                OpsOverlay(vm)
+            Column {
+                if (panel.selecting) {
+                    // Selection keeps the player visible, stacked above the
+                    // action bar (Connor's pick over hiding it).
+                    playerUi?.let { p ->
+                        PlayerBar(
+                            player = p,
+                            onTogglePause = { vm.player.togglePause() },
+                            onClose = { vm.player.stop(); playerSheetOpen = false },
+                            onExpand = { playerSheetOpen = true },
+                        )
+                    }
+                    SelectionBottomBar(
+                        single = ui.panels[active].selection.size == 1,
+                        canShare = shareableEntries(panel.location.connId, vm.selectedEntries(active)).isNotEmpty(),
+                        onShare = { shareEntries(context, panel.location.connId, vm.selectedEntries(active)) },
+                        onCut = { vm.cut(active) },
+                        onCopy = { vm.copy(active) },
+                        onDelete = { vm.confirmDelete(active) },
+                        onRename = { vm.rename(active, vm.selectedEntries(active).firstOrNull() ?: return@SelectionBottomBar) },
+                    )
+                } else {
+                    OpsOverlay(vm)
+                    playerUi?.let { p ->
+                        PlayerBar(
+                            player = p,
+                            onTogglePause = { vm.player.togglePause() },
+                            onClose = { vm.player.stop(); playerSheetOpen = false },
+                            onExpand = { playerSheetOpen = true },
+                        )
+                    }
+                }
             }
         },
     ) { padding ->
@@ -232,6 +262,22 @@ fun FilesApp(vm: AppViewModel) {
         ConnectionWizard(
             onClose = { vm.closeWizard() },
             onSaveAndOpen = { conn, hostKey -> vm.saveAndOpen(conn, hostKey) },
+        )
+    }
+
+    if (playerSheetOpen && playerUi != null) {
+        val p = playerUi!!
+        val entry = ui.panels.firstNotNullOfOrNull { panel ->
+            panel.entries.firstOrNull { it.path == p.path }
+        }
+        PlayerSheet(
+            player = p,
+            pathFolder = Location.parentOf(p.path).ifEmpty { "/" },
+            sizeLabel = entry?.let { humanSize(it.size) } ?: "",
+            ext = p.name.substringAfterLast('.', ""),
+            onDismiss = { playerSheetOpen = false },
+            onSeek = { vm.player.seekTo(it) },
+            onTogglePause = { vm.player.togglePause() },
         )
     }
 }

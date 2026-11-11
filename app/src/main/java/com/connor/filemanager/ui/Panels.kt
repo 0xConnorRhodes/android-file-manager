@@ -41,6 +41,7 @@ import com.connor.filemanager.humanSize
 import com.connor.filemanager.ApkIcon
 import com.connor.filemanager.installApk
 import com.connor.filemanager.iconFor
+import com.connor.filemanager.play.isAudioFileName
 
 /** One file panel: breadcrumbs + list (or loading/error/empty states). */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -186,6 +187,12 @@ private fun EntryList(vm: AppViewModel, index: Int, panel: PanelState) {
                         vm.navigate(index, panel.location.copy(path = entry.path))
                     } else if (isLocalApk) {
                         installApk(context, entry)?.let { vm.snackbar(it) }
+                    } else if (panel.location.connId == Location.LOCAL_ID && isAudioFileName(entry.name)) {
+                        // Local audio: in-app mini player (replace-any-current-track).
+                        vm.player.play(entry)
+                    } else if (isAudioFileName(entry.name)) {
+                        // Remote audio has no local stream for MediaPlayer in v1.
+                        vm.snackbar("Playback on remote files isn't supported yet")
                     } else {
                         vm.snackbar("Can't open \"${entry.name}\" yet")
                     }

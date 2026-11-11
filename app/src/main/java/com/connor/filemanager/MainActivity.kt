@@ -1,5 +1,7 @@
 package com.connor.filemanager
 
+import android.content.Context
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,7 +27,10 @@ class MainActivity : ComponentActivity() {
                 val sortPrefs = remember { SortPrefsRepo(applicationContext) }
                 val registry = remember { FsRegistry(repo, scope) }
                 val engine = remember { TransferEngine(scope) }
-                val vm = remember { AppViewModel(registry, repo, engine, panelLocations, sortPrefs) }
+                val audio = remember {
+                    applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                }
+                val vm = remember { AppViewModel(registry, repo, engine, panelLocations, sortPrefs, audio) }
                 FilesApp(vm = vm)
             }
         }
