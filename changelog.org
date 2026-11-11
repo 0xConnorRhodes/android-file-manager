@@ -16,8 +16,9 @@ theme the app actually renders in.
   not recreate the activity and would otherwise leave the theme XML value
   stale until restart.
 - New e2e scenario scripts/android-e2e/file_manager/04-statusbar-dark.sh:
-  screenshots both modes and asserts the system-recorded
-  appearsLight flips with them.
+  screenshots both modes and asserts the system-recorded status-bar
+  appearance (dumpsys mLastAppearance LIGHT_STATUS_BARS flag) flips with
+  them, including across the live toggle.
 
 * Mini player for local audio files
 <2026-11-10 Tue>
