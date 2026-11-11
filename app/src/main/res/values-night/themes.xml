@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dark mode: the app's top bar surface is dark, so status bar icons must be
+  light. The base values/themes.xml keeps windowLightStatusBar=true (dark
+  icons) for light mode. MainActivity also syncs this live via
+  WindowCompat so a night-mode toggle without recreation stays correct.
+-->
+<resources>
+    <style name="Theme.FileManager" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

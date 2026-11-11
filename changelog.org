@@ -1,3 +1,24 @@
+* Readable status bar in dark mode
+<2026-11-11 Wed>
+
+The status bar clock and system icons drew dark-on-dark whenever the app
+was in its dark theme (they were nearly invisible over the black top bar).
+Root cause: themes.xml hardcoded windowLightStatusBar=true (dark icons)
+with a transparent status bar, so the icons' color never followed the
+theme the app actually renders in.
+
+- values-night/themes.xml now sets windowLightStatusBar=false for dark
+  mode (light icons over the dark surface); base values/ keeps dark icons
+  for light mode.
+- MainActivity additionally syncs WindowCompat's
+  isAppearanceLightStatusBars from isSystemInDarkTheme() every frame. The
+  manifest lists uiMode in configChanges, so a live dark-mode toggle does
+  not recreate the activity and would otherwise leave the theme XML value
+  stale until restart.
+- New e2e scenario scripts/android-e2e/file_manager/04-statusbar-dark.sh:
+  screenshots both modes and asserts the system-recorded
+  appearsLight flips with them.
+
 * Mini player for local audio files
 <2026-11-10 Tue>
 
