@@ -27,7 +27,7 @@ adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
 wait_appearance() { # +|-FLAG TIMEOUT_S, poll mLastAppearance until FLAG is (not) present
-    local neg="$1" flag="${1#-}" timeout="${2:-10}" waited=0
+    local neg="$1" flag="${1#[+-]}" timeout="${2:-10}" waited=0
     while true; do
         local count
         count=$(adb_e shell dumpsys window | grep "mLastAppearance=" | grep -c "$flag") || true
@@ -47,7 +47,6 @@ wait_appearance() { # +|-FLAG TIMEOUT_S, poll mLastAppearance until FLAG is (not
 
 adb_e shell cmd uimode night yes
 sleep 1
-adb_e shell cmd uimode night yes >/dev/null # ensure applied before launch
 
 e2e_launch "$PKG/.MainActivity"
 e2e_wait_text "INTERNAL MEMORY" 30
