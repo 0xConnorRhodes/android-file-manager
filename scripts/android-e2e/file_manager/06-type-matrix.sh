@@ -30,8 +30,7 @@ fail() { echo "e2e: FAIL, $*" >&2; exit 1; }
 PASS=0; FAIL=0
 
 # ---- helpers over lib.sh (same dump discipline) ----
-dump() { adb_e shell "rm -f /data/local/tmp/mx.xml; uiautomator dump /data/local/tmp/mx.xml" >/dev/null 2>&1
-         adb_e shell cat /data/local/tmp/mx.xml 2>/dev/null; }
+dump() { e2e_dump; }  # lib.sh: rm-first + 3 retries, single dumps flake on long lists
 onscreen() { dump | grep -qF "$1" && echo YES || echo NO; }
 tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both attrs)
   for i in $(seq 8); do
