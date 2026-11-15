@@ -135,6 +135,28 @@ goto_download
 
 matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   local tag="$1"
+tap_expect() { # FILE EXPECTED_PKG, tap; if the resolver opens, pick the expected row (+Always)
+  tapnode "$1"; sleep 2
+  local F; F=$(wait_fg_change)
+  if [ "$F" = "android" ]; then
+    shot "mx-resolver-$1"
+    local picked=NO
+    for i in $(seq 8); do
+      if [ "$(onscreen "$2")" = "YES" ]; then
+        tapnode "$2" && sleep 1.5
+        [ "$(onscreen "Always")" = "YES" ] && tapnode Always
+        sleep 2.5; picked=YES; break
+      fi
+      sleep 2
+    done
+    F=$(fg)
+    check "[$tag] $1 resolver -> $2 opens" "$2" "$F"
+    [ "$picked" = "YES" ] && check "[$tag] $1 resolver offered $2" "YES" "YES"
+  else
+    check "[$tag] $1 tap opens $2" "$2" "$F"
+  fi
+}
+
   say "== [$tag] pdf tap -> registered handler (Drive may tie: resolver, then Always)"
   tapnode e2e_open.pdf; sleep 2; F=$(wait_fg_change)
   if [ "$F" = "android" ]; then
@@ -180,26 +202,20 @@ matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   close_extras
 
   say "== [$tag] image tap (imga handles png/jpg/gif/webp; imgb present for png -> resolver expected)"
-  tapnode e2e_open.png; sleep 2; F=$(wait_fg_change)
-  if [ "$F" = "android" ]; then
-    say "[$tag] png tap opened the platform resolver (two image handlers, no default), documented platform behavior"
-  else
-    check "[$tag] png tap opens an image handler" "com.e2e.handler" "$(echo "$F" | cut -d. -f1-3)"
-  fi
+  tap_expect e2e_open.png "Test Image B"   # two image handlers: resolver path
   close_extras
-  tapnode e2e_open.jpg; sleep 2; F=$(wait_fg_change)
-  check "[$tag] jpg tap opens Test Image A" "com.e2e.handler.imga" "$F"
+  tap_expect e2e_open.jpg "Test Image A"
   shot "mx-$tag-05-jpg-imga"; close_extras
 
-  for pair in "mp4:com.e2e.handler.vid" "zip:com.e2e.handler.zipx" "docx:com.e2e.handler.doc" "gif:com.e2e.handler.imga" "webp:com.e2e.handler.imga"; do
+  for pair in "mp4:Test Video" "zip:Test Archive" "docx:Test Docs" "gif:Test Image A" "webp:Test Image A"; do
     t="${pair%%:*}"; exp="${pair##*:}"
-    tapnode "e2e_open.$t"; sleep 2; F=$(wait_fg_change)
-    check "[$tag] $t tap opens registered handler" "$exp" "$F"
+    tap_expect "e2e_open.$t" "$exp"
     shot "mx-$tag-06-$t"; close_extras
   done
 
   say "== [$tag] apk tap -> package installer"
-  tapnode e2e_open.apk; sleep 2; F=$(wait_fg_change)
+  tapnode e2e_open.apk; sleep 2
+  F=$(wait_fg_change)
   case "$F" in *packageinstaller*) check "[$tag] apk tap opens installer" "installer" "installer";;
     *) check "[$tag] apk tap opens installer" "installer" "$F";; esac
   shot "mx-$tag-07-apk"; close_extras
