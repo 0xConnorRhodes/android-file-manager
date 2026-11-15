@@ -58,8 +58,8 @@ wait_fg_change() { for i in $(seq 10); do local f; f=$(fg)
   [ "$f" != "$PKG" ] && { echo "$f"; return 0; }; sleep 1.5; done; echo "$PKG"; }
 swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r')
              adb_e shell input swipe $((W/2)) 1600 $((W/2)) 700 300; sleep 1.2; }
-check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1)); return 0
-  else say "FAIL  $1 expected[$2] got[$3]"; FAIL=$((FAIL+1)); return 1; fi; }
+check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1))
+  else say "FAIL  $1 expected[$2] got[$3]"; FAIL=$((FAIL+1)); fi; return 0; }
 shot() { e2e_screenshot "$1"; }
 
 goto_download() {
@@ -137,9 +137,24 @@ goto_download
 
 matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   local tag="$1"
-  say "== [$tag] pdf tap (only Test PDF A installed) -> direct"
+  say "== [$tag] pdf tap -> registered handler (Drive may tie: resolver, then Always)"
   tapnode e2e_open.pdf; sleep 2; F=$(wait_fg_change)
-  check "[$tag] pdf tap opens Test PDF A" "com.e2e.handler.pdfa" "$F"
+  if [ "$F" = "android" ]; then
+    say "[$tag] platform resolver (multiple handlers, none default), picking Test PDF A + Always"
+    shot "mx-$tag-01a-resolver"
+    for i in $(seq 8); do
+      if [ "$(onscreen "Test PDF A")" = "YES" ]; then
+        tapnode "Test PDF A" && sleep 1.5
+        [ "$(onscreen "Always")" = "YES" ] && tapnode Always
+        sleep 2.5; break
+      fi
+      sleep 2
+    done
+    F=$(fg)
+    check "[$tag] resolver pick opens Test PDF A" "com.e2e.handler.pdfa" "$F"
+  else
+    check "[$tag] pdf tap opens Test PDF A directly" "com.e2e.handler.pdfa" "$F"
+  fi
   check "[$tag] pdfa probe reads the granted content" "YES" "$(onscreen readable)"
   shot "mx-$tag-01-pdf-direct"
   close_extras
