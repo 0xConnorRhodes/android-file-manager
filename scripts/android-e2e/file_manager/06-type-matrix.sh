@@ -121,7 +121,17 @@ adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell appops set --uid "$PKG" REQUEST_INSTALL_PACKAGES allow 2>/dev/null || true
 adb_e shell am force-stop "$PKG" 2>/dev/null || true
 adb_e shell "printf 'viewer body line one\n' > /storage/emulated/0/Download/e2e_open.txt"
-adb_e shell "printf 'mp3-stub' > /storage/emulated/0/Download/e2e_open.mp3"
+# audio seed: REAL WAV bytes (MediaPlayer sniffs the container; a text stub
+# fails prepare and the player never appears)
+python3 - <<'PY'
+import wave, struct, math
+w = wave.open('/tmp/e2e_open.mp3', 'w')
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
+for i in range(22050 * 20):
+    w.writeframesraw(struct.pack('<h', int(12000 * math.sin(2 * math.pi * 440 * i / 22050))))
+w.close()
+PY
+adb -s "$ANDROID_SERIAL" push /tmp/e2e_open.mp3 /storage/emulated/0/Download/e2e_open.mp3 >/dev/null
 adb -s "$ANDROID_SERIAL" push /tmp/e2e_open.pdf /storage/emulated/0/Download/e2e_open.pdf >/dev/null || {
   python3 -c "open('/tmp/e2e_open.pdf','wb').write(b'%PDF-1.4\nstub\n')"
   adb -s "$ANDROID_SERIAL" push /tmp/e2e_open.pdf /storage/emulated/0/Download/e2e_open.pdf >/dev/null; }
@@ -147,10 +157,9 @@ matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   )
 tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always), assert PKG
   if ! tapnode "$1"; then
-    # row may sit below the fold, scroll the listing and retry both directions
-    for i in 1 2 3; do
+    # row may sit below the fold, keep scrolling DOWN and retrying
+    for i in 1 2 3 4; do
       swipe_up; tapnode "$1" && break
-      adb_e shell input swipe 540 700 540 1600 300; sleep 1; tapnode "$1" && break
     done
     if ! tapnode "$1"; then check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0; fi
   fi
