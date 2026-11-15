@@ -61,6 +61,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    // Robolectric (Compose UI tests + FileProvider tests) needs the merged
+    // manifest/resources, not the mockable jar stubs (android-dev skill, rung 1).
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

@@ -65,6 +65,13 @@ sealed class DialogState {
     data class NewFile(val panel: Int) : DialogState()
     data class Rename(val panel: Int, val entry: FsEntry) : DialogState()
     data class ConfirmDelete(val panel: Int) : DialogState()
+
+    /** In-app viewer for a text file (local or remote, read over Fs). */
+    data class TextViewer(val panel: Int, val entry: FsEntry) : DialogState()
+
+    /** The "Open with" sheet. [file] is the staged local copy
+     *  (remote entries are cached first); [mime] is the file's own type. */
+    data class OpenWith(val entry: FsEntry, val file: java.io.File, val mime: String) : DialogState()
 }
 
 class AppViewModel(
@@ -447,6 +454,17 @@ class AppViewModel(
     }
 
     // ---- misc ----
+
+    /** Route a tap to the in-app text viewer. */
+    fun showTextViewer(panel: Int, entry: FsEntry) {
+        setActive(panel)
+        _ui.value = _ui.value.copy(dialog = DialogState.TextViewer(panel, entry))
+    }
+
+    /** Show the Open-with sheet for an already-staged file. */
+    fun showOpenWith(entry: FsEntry, file: java.io.File, mime: String) {
+        _ui.value = _ui.value.copy(dialog = DialogState.OpenWith(entry, file, mime))
+    }
 
     fun snackbar(msg: String) {
         _ui.value = _ui.value.copy(snackbar = msg)

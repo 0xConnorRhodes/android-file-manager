@@ -3,8 +3,10 @@ package com.connor.filemanager.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import com.connor.filemanager.mimeForFile
 import com.connor.filemanager.shareEntries
 import com.connor.filemanager.shareableEntries
+import com.connor.filemanager.stageForOpen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -184,7 +186,19 @@ fun FilesApp(vm: AppViewModel) {
                     SelectionBottomBar(
                         single = ui.panels[active].selection.size == 1,
                         canShare = shareableEntries(panel.location.connId, vm.selectedEntries(active)).isNotEmpty(),
+                        canOpenWith = vm.selectedEntries(active).singleOrNull()?.let { !it.dir } == true,
                         onShare = { shareEntries(context, panel.location.connId, vm.selectedEntries(active)) },
+                        onOpenWith = {
+                            val entry = vm.selectedEntries(active).firstOrNull() ?: return@SelectionBottomBar
+                            scope.launch {
+                                val staged = stageForOpen(context, vm.registry, panel.location.connId, entry)
+                                if (staged == null) {
+                                    vm.snackbar("Can't download \"${entry.name}\"")
+                                } else {
+                                    vm.showOpenWith(entry, staged, mimeForFile(entry.name))
+                                }
+                            }
+                        },
                         onCut = { vm.cut(active) },
                         onCopy = { vm.copy(active) },
                         onDelete = { vm.confirmDelete(active) },
@@ -254,6 +268,18 @@ fun FilesApp(vm: AppViewModel) {
             message = "Deleted items cannot be recovered.",
             onDismiss = { vm.dismissDialog() },
             onConfirm = { vm.deleteSelected(d.panel) },
+        )
+        is DialogState.TextViewer -> TextViewerDialog(
+            entry = d.entry,
+            registry = vm.registry,
+            connId = ui.panels[d.panel].location.connId,
+            onDismiss = { vm.dismissDialog() },
+        )
+        is DialogState.OpenWith -> OpenWithSheet(
+            entry = d.entry,
+            file = d.file,
+            mime = d.mime,
+            onDismiss = { vm.dismissDialog() },
         )
         null -> {}
     }

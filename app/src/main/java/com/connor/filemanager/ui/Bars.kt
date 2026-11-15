@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
@@ -201,21 +202,28 @@ fun SelectionTopBar(
     )
 }
 
-/** The bottom action bar: cut, copy, share, delete, rename. Share only
- *  appears when the selection holds something shareable (a local file);
- *  rename stays single-selection only, as before. Actions share the width
- *  by weight, five labeled buttons overflow a 1080px phone bar otherwise
- *  (Rename rendered icon-only and half off-screen, e2e screenshot caught it). */
+/** The bottom action bar: cut, copy, share, delete, rename, plus
+ *  "Open with" for a single selected regular file (the reference sheet
+ *  entry point: pick the app manually, or Open as… another type). Share
+ *  only appears when the selection holds something shareable (a local
+ *  file); rename stays single-selection only. Actions share the width by
+ *  weight, six labeled buttons overflow a 1080px phone bar otherwise
+ *  (Rename rendered icon-only and half off-screen, e2e screenshot caught
+ *  it), so "Open with" is icon-only on narrow screens, labeled on wide
+ *  (unfolded fold) ones; the dump matches its contentDescription either way. */
 @Composable
 fun SelectionBottomBar(
     single: Boolean,
     canShare: Boolean,
+    canOpenWith: Boolean,
     onShare: () -> Unit,
+    onOpenWith: () -> Unit,
     onCut: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit,
 ) {
+    val labeled = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     Surface(shadowElevation = 8.dp) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp),
@@ -223,6 +231,10 @@ fun SelectionBottomBar(
             BarAction(Icons.Filled.ContentCut, "Cut", onCut, Modifier.weight(1f))
             BarAction(Icons.Filled.ContentCopy, "Copy", onCopy, Modifier.weight(1f))
             if (canShare) BarAction(Icons.Filled.Share, "Share", onShare, Modifier.weight(1f))
+            if (canOpenWith) BarAction(
+                Icons.Filled.OpenInNew, "Open with", onOpenWith, Modifier.weight(1f),
+                iconOnly = !labeled,
+            )
             BarAction(Icons.Filled.Delete, "Delete", onDelete, Modifier.weight(1f))
             if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename, Modifier.weight(1f))
         }
@@ -235,15 +247,20 @@ private fun BarAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    iconOnly: Boolean = false,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 4.dp),
     ) {
-        Icon(icon, null)
-        Spacer(Modifier.width(6.dp))
-        Text(label, maxLines = 1)
+        if (iconOnly) {
+            Icon(icon, label)
+        } else {
+            Icon(icon, null)
+            Spacer(Modifier.width(6.dp))
+            Text(label, maxLines = 1)
+        }
     }
 }
 

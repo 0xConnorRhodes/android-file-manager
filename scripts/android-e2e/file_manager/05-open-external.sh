@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# file_manager: external opening + Open-with sheet + in-app text viewer.
+#
+# Seed: text/wav/png/pdf/bin files in /storage/emulated/0/Download.
+# Flow: tap txt -> IN-APP text viewer (exception #1); tap wav -> in-app mini
+# player (exception #2); tap pdf/bin -> Open-with sheet (no handler on the
+# AVD) with the six Open-as types; long-press + "Open with"
+# action -> the sheet for a chosen file; tap png -> launches whichever app
+# the AVD has for image/png (foreground leaves our package), else the sheet.
+#
+# Postures: on the phone AVD the text viewer + sheet are screenshotted in
+# portrait and the wm-size unfolded posture with fold/unfold cycles. On a
+# real fold-profile AVD (two displays detected) the same flows run per
+# posture via adb emu fold/unfold, screenshotting the active display
+# (cover display explicitly while folded, display 0 reads black there).
+#
+# Run standalone: ANDROID_SERIAL=<serial> E2E_OUT=<dir> E2E_PKG=com.connor.filemanager \
+#   bash scripts/android-e2e/file_manager/05-open-external.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+PKG="${E2E_PKG:?}"
+export PATH="/run/current-system/sw/bin:$PATH"
+
+diag() { echo "[file_manager-open] $*"; }
+fail() { echo "e2e: FAIL, $*" >&2; exit 1; }
+
+long_press_text() { # TEXT, press-and-hold at the node's center
+    local center
+    center=$(e2e_node_center "$1")
+    adb_e shell input swipe "$center" "$center" 900
+}
+
+our_pkg_fg() { # is OUR resumed activity in the foreground?
+    adb_e shell dumpsys activity activities 2>/dev/null | grep mResumedActivity | grep -q "$PKG"
+}
+
+handler_count() { # MIME, external ACTION_VIEW handlers for this type
+    adb_e shell pm query-activities --brief -a android.intent.action.VIEW -t "$1" 2>/dev/null |
+        grep -c '/' || true
+}
+
+# Screenshot the ACTIVE display. While a fold AVD is folded, display 0 is
+# black/stale (skill: foldables notes), pass the cover display id explicitly.
+shot_active() { # NAME
+    local name="$1" display_arg=""
+    local ids
+    ids=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null |
+        grep -oE '[0-9]{15,}' | sort -u)
+    local n
+    n=$(echo "$ids" | grep -c . || true)
+    if [ "$n" -ge 2 ] && adb_e shell cmd device_state print-state 2>/dev/null | grep -q "CLOSED"; then
+        display_arg="-d $(echo "$ids" | tail -1)"
+        diag "folded: shooting cover display $display_arg"
+    fi
+    adb_e shell screencap $display_arg -p /data/local/tmp/e2e_shot.png
+    adb_e pull /data/local/tmp/e2e_shot.png "$E2E_OUT/$name.png" >/dev/null
+    adb_e shell rm -f /data/local/tmp/e2e_shot.png
+    head -c 4 "$E2E_OUT/$name.png" | od -An -tx1 | grep -q "89 50 4e 47" \
+        || fail "screenshot $name is not a PNG"
+}
+
+tap_retry() { # TEXT, fresh dump+tap until the node responds
+    local i center
+    for i in $(seq 10); do
+        if center=$(e2e_node_center "$1" 2>/dev/null); then
+            adb_e shell input tap $center
+            sleep 1.5
+            return 0
+        fi
+        sleep 2
+    done
+    fail "could not find+tap: $1"
+}
+
+# One full pass of the open flows, tagged for the current posture.
+flow_pass() { # TAG
+    local tag="$1"
+
+    # --- text -> IN-APP viewer (exception) ---
+    tap_retry "e2e_open.txt"
+    e2e_wait_text "Close viewer" 10
+    e2e_wait_text "viewer body line" 10
+    if e2e_text_on_screen "Showing the first"; then
+        fail "truncation note shown for a tiny file"
+    fi
+    shot_active "10-text-viewer-$tag"
+    tap_retry "Close viewer"
+    sleep 1
+
+    # --- audio -> IN-APP player (exception) ---
+    tap_retry "e2e_open.wav"
+    e2e_wait_text "Pause" 15
+    e2e_wait_text "Now playing: e2e_open.wav" 10
+    shot_active "11-player-$tag"
+    tap_retry "Stop playback"
+    sleep 1
+
+    # --- pdf -> external; no handler on a bare AVD -> Open-with sheet ---
+    tap_retry "e2e_open.pdf"
+    e2e_wait_text "Open with" 10
+    local pdf_handlers
+    pdf_handlers=$(handler_count application/pdf)
+    diag "pdf handlers on this image: $pdf_handlers"
+    if [ "$pdf_handlers" -eq 0 ]; then
+        e2e_wait_text "No app can open this file type" 10
+    else
+        e2e_wait_text "Open as…" 10
+    fi
+    e2e_wait_text "Open as…" 5
+    e2e_wait_text "Document" 5
+    e2e_wait_text "Any" 5
+    shot_active "12-openwith-pdf-$tag"
+    tap_retry "Document"
+    sleep 1.5
+    shot_active "13-openas-document-$tag"
+    # close the sheet (tap outside / back)
+    adb_e shell input keyevent 4
+    sleep 1.5
+
+    # --- unknown extension -> Open-with sheet ---
+    tap_retry "e2e_open.bin"
+    e2e_wait_text "Open with" 10
+    shot_active "14-openwith-bin-$tag"
+    adb_e shell input keyevent 4
+    sleep 1.5
+
+    # --- selection bar "Open with" action ---
+    long_press_text "e2e_open.txt"
+    e2e_wait_text "item(s) selected" 10
+    e2e_wait_text "Open with" 10   # labeled (wide) or content-desc (narrow)
+    shot_active "15-selection-openwith-$tag"
+    tap_retry "Open with"
+    e2e_wait_text "Open as…" 10
+    shot_active "16-openwith-sheet-txt-$tag"
+    adb_e shell input keyevent 4
+    sleep 1
+    adb_e shell input keyevent 4   # leave selection mode
+    sleep 1.5
+
+    # --- png -> whichever handler the image ships, else the sheet ---
+    local png_handlers
+    png_handlers=$(handler_count image/png)
+    diag "png handlers on this image: $png_handlers"
+    tap_retry "e2e_open.png"
+    sleep 6
+    if [ "$png_handlers" -gt 0 ]; then
+        our_pkg_fg && fail "png tap stayed in-app though $png_handlers handlers exist"
+        diag "external open verified: foreground left $PKG"
+        shot_active "17-external-open-$tag"
+        adb_e shell input keyevent 4
+        sleep 2
+    else
+        e2e_wait_text "Open with" 10
+        diag "no png handler: sheet fallback verified instead"
+        shot_active "17-external-nohandler-$tag"
+        adb_e shell input keyevent 4
+        sleep 1.5
+    fi
+}
+
+is_fold_avd() {
+    local n
+    n=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE '[0-9]{15,}' | sort -u | grep -c . || true)
+    [ "$n" -ge 2 ]
+}
+
+set_posture() { # CLOSED|OPENED, real fold state on a fold AVD
+    if [ "$1" = "CLOSED" ]; then adb_e emu fold; else adb_e emu unfold; fi
+    sleep 3
+}
+
+# ---------- setup ----------
+diag "granting all-files access"
+adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
+adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb_e shell am force-stop "$PKG" 2>/dev/null || true
+
+diag "seed test files"
+adb_e shell mkdir -p /storage/emulated/0/Download
+seed_dir="$(dirname "${BASH_SOURCE[0]}")/assets"
+if [ ! -f "$seed_dir/e2e_open.wav" ]; then
+    python3 - "$seed_dir" <<'PY'
+import wave, struct, math, sys, os
+d = sys.argv[1]
+w = wave.open(os.path.join(d, "e2e_open.wav"), 'w')
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
+for i in range(22050*20):
+    w.writeframesraw(struct.pack('<h', int(12000*math.sin(2*math.pi*440*i/22050))))
+w.close()
+PY
+fi
+# tiny valid 1x1 png
+python3 -c "
+import base64, sys
+png = base64.b64decode(
+'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
+open('/tmp/fm_e2e_open.png','wb').write(png)
+open('/tmp/fm_e2e_open.pdf','wb').write(b'%PDF-1.4\n%% e2e stub\n')
+open('/tmp/fm_e2e_open.bin','wb').write(bytes(range(256))*4)
+"
+adb_e shell "printf 'viewer body line one\nviewer body line two\n' > /storage/emulated/0/Download/e2e_open.txt"
+adb_e push "$seed_dir/e2e_open.wav" /storage/emulated/0/Download/ >/dev/null
+adb_e push /tmp/fm_e2e_open.png /storage/emulated/0/Download/e2e_open.png >/dev/null
+adb_e push /tmp/fm_e2e_open.pdf /storage/emulated/0/Download/e2e_open.pdf >/dev/null
+adb_e push /tmp/fm_e2e_open.bin /storage/emulated/0/Download/e2e_open.bin >/dev/null
+adb_e shell rm -rf /storage/emulated/0/Download/E2EDir '/storage/emulated/0/Download/E2EDir (1)'
+
+FOLD=false
+is_fold_avd && FOLD=true
+diag "fold AVD: $FOLD"
+
+e2e_launch "$PKG/.MainActivity"
+e2e_wait_text "Download" 30
+sleep 1
+
+if $FOLD; then
+    set_posture CLOSED
+    flow_pass "folded"
+    set_posture OPENED
+    flow_pass "unfold"
+    # fold → unfold → fold cycles, then re-check the viewer (inset drift)
+    set_posture CLOSED
+    set_posture OPENED
+    set_posture CLOSED
+    set_posture OPENED
+    tap_retry "e2e_open.txt"
+    e2e_wait_text "Close viewer" 10
+    shot_active "18-text-viewer-cycled"
+    tap_retry "Close viewer"
+    set_posture CLOSED
+else
+    # phone AVD: portrait flow, then the wm-size unfolded posture + cycles
+    flow_pass "folded"
+    adb_e shell wm size 2076x2152
+    adb_e shell wm density 480
+    sleep 2
+    adb_e shell am force-stop "$PKG"; sleep 1
+    e2e_launch "$PKG/.MainActivity"
+    e2e_wait_text "Download" 30
+    flow_pass "unfold"
+    adb_e shell wm size reset; adb_e shell wm density reset
+    sleep 2
+    adb_e shell am force-stop "$PKG"; sleep 1
+    e2e_launch "$PKG/.MainActivity"
+    e2e_wait_text "Download" 30
+    tap_retry "e2e_open.txt"
+    e2e_wait_text "Close viewer" 10
+    shot_active "18-text-viewer-cycled"
+    tap_retry "Close viewer"
+fi
+
+e2e_screenshot "99-final"
+diag "ALL PASS"

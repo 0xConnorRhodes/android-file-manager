@@ -2,4 +2,7 @@
 <paths>
     <!-- Shared storage root (/storage/emulated/0): covers everything LocalFs serves. -->
     <external-path name="external_storage" path="." />
+    <!-- Staged copies of remote (SFTP) files handed to external apps via
+         ACTION_VIEW / the player (Open.openCacheDir). -->
+    <cache-path name="open_cache" path="opens/" />
 </paths>

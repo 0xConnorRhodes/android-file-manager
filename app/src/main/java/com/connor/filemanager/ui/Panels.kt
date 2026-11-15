@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.connor.filemanager.AppViewModel
+import com.connor.filemanager.OpenRoute
 import com.connor.filemanager.PanelState
+import com.connor.filemanager.cacheRemoteEntry
 import com.connor.filemanager.fs.FsEntry
 import com.connor.filemanager.fs.Location
 import com.connor.filemanager.humanDate
@@ -41,7 +44,12 @@ import com.connor.filemanager.humanSize
 import com.connor.filemanager.ApkIcon
 import com.connor.filemanager.installApk
 import com.connor.filemanager.iconFor
+import com.connor.filemanager.launchDefault
+import com.connor.filemanager.mimeForFile
+import com.connor.filemanager.openRoute
 import com.connor.filemanager.play.isAudioFileName
+import com.connor.filemanager.stageForOpen
+import kotlinx.coroutines.launch
 
 /** One file panel: breadcrumbs + list (or loading/error/empty states). */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -169,6 +177,7 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
 @Composable
 private fun EntryList(vm: AppViewModel, index: Int, panel: PanelState) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     LazyColumn(Modifier.fillMaxSize()) {
         items(panel.entries, key = { it.path }) { entry ->
             val selected = entry.path in panel.selection
@@ -185,16 +194,46 @@ private fun EntryList(vm: AppViewModel, index: Int, panel: PanelState) {
                         vm.toggleSelect(index, entry.path)
                     } else if (entry.dir) {
                         vm.navigate(index, panel.location.copy(path = entry.path))
-                    } else if (isLocalApk) {
-                        installApk(context, entry)?.let { vm.snackbar(it) }
-                    } else if (panel.location.connId == Location.LOCAL_ID && isAudioFileName(entry.name)) {
-                        // Local audio: in-app mini player (replace-any-current-track).
-                        vm.player.play(entry)
-                    } else if (isAudioFileName(entry.name)) {
-                        // Remote audio has no local stream for MediaPlayer in v1.
-                        vm.snackbar("Playback on remote files isn't supported yet")
                     } else {
-                        vm.snackbar("Can't open \"${entry.name}\" yet")
+                        // Routing: audio and text stay in-app;
+                        // everything else opens externally with the file's
+                        // real MIME type (system default handler; the
+                        // Open-with sheet appears only when none exists).
+                        when (openRoute(entry, panel.location.connId)) {
+                            OpenRoute.APK_INSTALL ->
+                                installApk(context, entry)?.let { vm.snackbar(it) }
+                            OpenRoute.PLAYER -> if (panel.location.connId == Location.LOCAL_ID) {
+                                vm.player.play(entry)
+                            } else {
+                                scope.launch {
+                                    // Remote audio: stage a cache copy, play it
+                                    // in-app like a local file (the exception holds).
+                                    val cached = cacheRemoteEntry(
+                                        context, vm.registry, panel.location.connId, entry,
+                                    )
+                                    if (cached == null) vm.snackbar("Can't download \"${entry.name}\"")
+                                    else vm.player.play(cached)
+                                }
+                            }
+                            OpenRoute.TEXT_VIEWER -> vm.showTextViewer(index, entry)
+                            OpenRoute.EXTERNAL -> scope.launch {
+                                val staged = stageForOpen(
+                                    context, vm.registry, panel.location.connId, entry,
+                                )
+                                if (staged == null) {
+                                    vm.snackbar("Can't download \"${entry.name}\"")
+                                } else {
+                                    val mime = mimeForFile(entry.name)
+                                    when (launchDefault(context, staged, mime)) {
+                                        com.connor.filemanager.LaunchResult.NO_HANDLER ->
+                                            vm.showOpenWith(entry, staged, mime)
+                                        com.connor.filemanager.LaunchResult.ERROR ->
+                                            vm.snackbar("Can't open \"${entry.name}\"")
+                                        com.connor.filemanager.LaunchResult.LAUNCHED -> {}
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 onLongClick = {
