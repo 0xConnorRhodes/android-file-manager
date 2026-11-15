@@ -184,8 +184,11 @@ flow_pass() { # TAG
     e2e_wait_text "Open as…" 10
     shot_active "17-openwith-sheet-txt-$tag"
     close_sheet
-    # leave selection via the bar's X (back would navigate up a level)
-    tap_retry "Clear selection" || e2e_tap_text "Clear selection"
+    # leave selection via the bar's X (back would navigate up a level);
+    # the sheet dismissal may already have dropped it
+    if e2e_text_on_screen "item(s) selected"; then
+        tap_retry "Clear selection"
+    fi
     sleep 1.5
 
     # --- png -> whichever handler the image ships, else the sheet ---
