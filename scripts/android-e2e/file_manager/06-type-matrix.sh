@@ -68,6 +68,10 @@ goto_download() {
       tapnode "INTERNAL MEMORY" && sleep 2 && tapnode Download && sleep 2
     fi
   fi
+  # reset scroll so rows near the top (apk) are findable again
+  W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r')
+  adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1
+  adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1.2
   [ "$(onscreen e2e_open)" = "YES" ] || fail "never reached the seeded Download listing"
 }
 close_extras() {
@@ -228,7 +232,8 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
   done
 
   say "== [$tag] apk tap -> package installer"
-  tapnode e2e_open.apk; sleep 2
+  if ! tapnode e2e_open.apk; then swipe_up; tapnode e2e_open.apk || { check "[$tag] apk row present" "YES" "NO"; close_extras; return 0; }; fi
+  sleep 2
   F=$(wait_fg_change)
   case "$F" in *packageinstaller*) check "[$tag] apk tap opens installer" "installer" "installer";;
     *) check "[$tag] apk tap opens installer" "installer" "$F";; esac
