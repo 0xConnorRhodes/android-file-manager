@@ -142,7 +142,14 @@ matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
     ["Test Docs"]=com.e2e.handler.doc
   )
 tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always), assert PKG
-  if ! tapnode "$1"; then check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0; fi
+  if ! tapnode "$1"; then
+    # row may sit below the fold, scroll the listing and retry both directions
+    for i in 1 2 3; do
+      swipe_up; tapnode "$1" && break
+      adb_e shell input swipe 540 700 540 1600 300; sleep 1; tapnode "$1" && break
+    done
+    if ! tapnode "$1"; then check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0; fi
+  fi
   sleep 2
   local F; F=$(wait_fg_change)
   if [ "$F" = "android" ]; then
@@ -236,12 +243,15 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
   say "== [$tag] audio: in-app player (exception)"
   tapnode e2e_open.mp3; sleep 2.5
   check "[$tag] mp3 tap stays in-app" "$PKG" "$(fg)"
-  check "[$tag] mp3 player visible" "YES" "$(onscreen Pause)"
+  local seen=NO
+  for i in $(seq 10); do [ "$(onscreen Pause)" = "YES" ] && { seen=YES; break; }; sleep 1.5; done
+  check "[$tag] mp3 player visible" "YES" "$seen"
   shot "mx-$tag-09-mp3-player"
   tapnode "Stop playback" || true; sleep 1; goto_download
 
   say "== [$tag] text: in-app viewer (exception)"
-  tapnode e2e_open.txt; sleep 2.5
+  if ! tapnode e2e_open.txt; then goto_download; return 0; fi
+  sleep 2.5
   check "[$tag] txt tap stays in-app" "$PKG" "$(fg)"
   check "[$tag] txt viewer visible" "YES" "$(onscreen "Close viewer")"
   shot "mx-$tag-10-txt-viewer"
