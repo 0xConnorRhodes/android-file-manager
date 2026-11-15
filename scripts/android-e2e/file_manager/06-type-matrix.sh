@@ -54,7 +54,7 @@ fg() { adb_e shell dumpsys activity activities 2>/dev/null |
        sed -E 's/.*u0 ([^\/ ]+).*/\1/' | head -1 | tr -d '\r'; }
 wait_fg_change() { for i in $(seq 10); do local f; f=$(fg)
   [ "$f" != "$PKG" ] && { echo "$f"; return 0; }; sleep 1.5; done; echo "$PKG"; }
-swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r')
+swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
              adb_e shell input swipe $((W/2)) 1600 $((W/2)) 700 300; sleep 1.2; }
 check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1))
   else say "FAIL  $1 expected[$2] got[$3]"; FAIL=$((FAIL+1)); fi; return 0; }
@@ -69,7 +69,7 @@ goto_download() {
     fi
   fi
   # reset scroll so rows near the top (apk) are findable again
-  W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r')
+  W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
   adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1
   adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1.2
   [ "$(onscreen e2e_open)" = "YES" ] || fail "never reached the seeded Download listing"
