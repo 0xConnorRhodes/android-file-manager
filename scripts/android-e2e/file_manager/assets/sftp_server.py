@@ -62,7 +62,7 @@ def handle(conn, addr):
         if chan is None:
             log("no channel")
             return
-        while t.active():
+        while t.active:  # bool property in modern paramiko (active() crashed
             time.sleep(1)
     except Exception:
         traceback.print_exc()
