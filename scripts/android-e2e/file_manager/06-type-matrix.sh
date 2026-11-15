@@ -33,24 +33,22 @@ PASS=0; FAIL=0
 dump() { adb_e shell "rm -f /data/local/tmp/mx.xml; uiautomator dump /data/local/tmp/mx.xml" >/dev/null 2>&1
          adb_e shell cat /data/local/tmp/mx.xml 2>/dev/null; }
 onscreen() { dump | grep -qF "$1" && echo YES || echo NO; }
-tapnode() { local pos
-  pos=$(dump | TARGET="$1" python3 -c '
-import os, re, sys
-xml = sys.stdin.read(); target = os.environ["TARGET"]
-for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", xml):
-    if target in m.group(1):
-        x1,y1,x2,y2 = map(int, m.groups()[1:]); print((x1+x2)//2,(y1+y2)//2); sys.exit(0)
-sys.exit(1)')
-  [ -n "$pos" ] && { adb_e shell input tap $pos; return 0; } || return 1; }
-long_press() { local pos
-  pos=$(dump | TARGET="$1" python3 -c '
-import os, re, sys
-xml = sys.stdin.read(); target = os.environ["TARGET"]
-for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", xml):
-    if target in m.group(1):
-        x1,y1,x2,y2 = map(int, m.groups()[1:]); print((x1+x2)//2,(y1+y2)//2); sys.exit(0)
-sys.exit(1)')
-  [ -n "$pos" ] && { adb_e shell input swipe $pos $pos 900; sleep 1.5; return 0; } || return 1; }
+tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both attrs)
+  for i in $(seq 8); do
+    if e2e_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
+      adb_e shell input tap $(cat /tmp/fm-mx-pos) && return 0
+    fi
+    sleep 1.5
+  done
+  return 1; }
+long_press() { for i in $(seq 8); do
+    if e2e_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
+      local pos; pos=$(cat /tmp/fm-mx-pos)
+      adb_e shell input swipe $pos $pos 900 && sleep 1.5 && return 0
+    fi
+    sleep 1.5
+  done
+  return 1; }
 fg() { adb_e shell dumpsys activity activities 2>/dev/null |
        grep -E 'topResumedActivity|mResumedActivity' |
        sed -E 's/.*u0 ([^\/ ]+).*/\1/' | head -1 | tr -d '\r'; }
