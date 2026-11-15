@@ -142,7 +142,8 @@ matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
     ["Test Docs"]=com.e2e.handler.doc
   )
 tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always), assert PKG
-  tapnode "$1"; sleep 2
+  if ! tapnode "$1"; then check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0; fi
+  sleep 2
   local F; F=$(wait_fg_change)
   if [ "$F" = "android" ]; then
     shot "mx-resolver-$1"
@@ -190,7 +191,7 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
   long_press e2e_open.pdf
   check "[$tag] selection offers Open with" "YES" "$(onscreen "Open with")"
   shot "mx-$tag-02-selection-bar"
-  tapnode "Open with"
+  tapnode "Open with" || { check "[$tag] Open with tap" "tapped" "failed"; close_extras; return 0; }
   ROWS=$(openwith_rows "Test PDF A" "Test PDF B" "PDF viewer")
   say "[$tag] open-with rows visible:[$ROWS]"
   shot "mx-$tag-03-openwith-list"
@@ -237,7 +238,7 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
   check "[$tag] mp3 tap stays in-app" "$PKG" "$(fg)"
   check "[$tag] mp3 player visible" "YES" "$(onscreen Pause)"
   shot "mx-$tag-09-mp3-player"
-  tapnode "Stop playback"; sleep 1; goto_download
+  tapnode "Stop playback" || true; sleep 1; goto_download
 
   say "== [$tag] text: in-app viewer (exception)"
   tapnode e2e_open.txt; sleep 2.5
