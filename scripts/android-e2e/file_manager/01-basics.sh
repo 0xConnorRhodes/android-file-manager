@@ -202,13 +202,16 @@ for m in re.finditer(r"<node[^>]*class=\"[^\"]*EditText[^\"]*\"[^>]*bounds=\"\[(
 type_into_field_at "$ux" "$uy" "demo"
 e2e_tap_retry "Load from file"
 sleep 2
-# SAF: try the remembered Downloads view first, else navigate via roots
-if ! e2e_wait_text "sftpkey" 6; then
+# SAF: land on the Downloads view (remembered or via roots), then SCROLL —
+# sftpkey sorts to the bottom of the grid (push preserves the host file's
+# old mtime), so it's below the fold on a fresh picker
+if ! e2e_wait_text "sftpkey" 8; then
     e2e_tap_retry "Show roots" || true
     sleep 1
-    e2e_tap_retry "Downloads"       # SAF root for /sdcard/Download
-    e2e_wait_text "sftpkey" 15
+    e2e_tap_retry "Downloads" || true
+    e2e_wait_text "Downloads" 15
 fi
+e2e_scroll_to_text "sftpkey"
 e2e_tap_retry "sftpkey"
 e2e_tap_retry "NEXT"
 e2e_wait_text "Review" 10
