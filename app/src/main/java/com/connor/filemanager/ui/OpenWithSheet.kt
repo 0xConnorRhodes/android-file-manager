@@ -34,7 +34,7 @@ import com.connor.filemanager.fs.FsEntry
 import com.connor.filemanager.handlerViewIntent
 import com.connor.filemanager.launchHandler
 import com.connor.filemanager.viewFileIntent
-import com.connor.filemanager.viewHandlers
+import com.connor.filemanager.allViewHandlers
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ fun OpenWithSheet(
     var chosenType by remember { mutableStateOf<OpenAsType?>(null) }
     val activeMime = chosenType?.mime ?: mime
     val handlers = remember(activeMime) {
-        runCatching { viewHandlers(context, viewFileIntent(context, file, activeMime)) }
+        runCatching { allViewHandlers(context, activeMime) }
             .getOrDefault(emptyList())
     }
 

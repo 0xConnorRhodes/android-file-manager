@@ -38,4 +38,14 @@
                 android:resource="@xml/file_paths" />
         </provider>
     </application>
+<!-- Package visibility (Android 11+): without this, queryIntentActivities
+             hides every third-party VIEW handler on user builds, taps all fall
+             to the "no app" sheet even when handlers exist. A commercial manager does
+             the same (VIEW */* + QUERY_ALL_PACKAGES in its decoded manifest). -->
+        <queries>
+            <intent>
+                <action android:name="android.intent.action.VIEW" />
+                <data android:mimeType="*/*" />
+            </intent>
+        </queries>
 </manifest>

@@ -91,13 +91,25 @@ fun viewFileIntent(context: Context, file: File, mime: String): Intent =
 fun handlerViewIntent(context: Context, file: File, mime: String, activity: ComponentName): Intent =
     viewFileIntent(context, file, mime).apply { component = activity }
 
-/** Handlers for [intent], MATCH_DEFAULT_ONLY like launchers resolve,
- *  junk trampolines removed (the reference strips them too), labeled and
- *  alphabetized so the sheet is deterministic for tests and users. */
+/** Handlers for [intent], MATCH_DEFAULT_ONLY (a launcher-grade query);
+ *  the subset startActivity can resolve implicitly. Junk trampolines removed
+ *  (the reference does the same). Use [allViewHandlers] for the Open-with list. */
 fun viewHandlers(context: Context, intent: Intent): List<ResolveInfo> {
     val pm = context.packageManager
     return pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
         .filterNot { isJunkHandler(it) }
+        .sortedBy { runCatching { it.loadLabel(pm).toString() }.getOrDefault("").lowercase() }
+}
+
+/** EVERY activity registered for [intent]'s type, no CATEGORY_DEFAULT filter —
+ *  for the Open-with sheet: Connor's spec says list all registered handlers,
+ *  and any of them is launchable via the explicit component we set. */
+fun allViewHandlers(context: Context, mime: String): List<ResolveInfo> {
+    val pm = context.packageManager
+    val intent = Intent(Intent.ACTION_VIEW).apply { type = mime }
+    return pm.queryIntentActivities(intent, 0)
+        .filterNot { isJunkHandler(it) }
+        .distinctBy { it.activityInfo.packageName to it.activityInfo.name }
         .sortedBy { runCatching { it.loadLabel(pm).toString() }.getOrDefault("").lowercase() }
 }
 
