@@ -161,7 +161,11 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
     for i in 1 2 3 4; do
       swipe_up; tapnode "$1" && break
     done
-    if ! tapnode "$1"; then check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0; fi
+    if ! tapnode "$1"; then
+      say "[$tag] '$1' still not visible after scroll; on-screen rows:"
+      dump | grep -oE 'text="[^"]{3,40}"' | sort -u | head -16 >&2
+      check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0
+    fi
   fi
   sleep 2
   local F; F=$(wait_fg_change)
