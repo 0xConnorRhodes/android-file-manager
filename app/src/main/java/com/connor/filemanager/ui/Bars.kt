@@ -207,10 +207,10 @@ fun SelectionTopBar(
  *  entry point: pick the app manually, or Open as… another type). Share
  *  only appears when the selection holds something shareable (a local
  *  file); rename stays single-selection only. Actions share the width by
- *  weight, six labeled buttons overflow a 1080px phone bar otherwise
- *  (Rename rendered icon-only and half off-screen, e2e screenshot caught
- *  it), so "Open with" is icon-only on narrow screens, labeled on wide
- *  (unfolded fold) ones; the dump matches its contentDescription either way. */
+ *  weight, six labeled buttons overflow a 1080px phone bar (labels clip
+ *  mid-word, e2e screenshot caught it), so a crowded bar on a narrow
+ *  screen flips the whole row icon-only with contentDescriptions; wide
+ *  (unfolded fold) screens keep labels. The dump matches either way. */
 @Composable
 fun SelectionBottomBar(
     single: Boolean,
@@ -223,20 +223,23 @@ fun SelectionBottomBar(
     onDelete: () -> Unit,
     onRename: () -> Unit,
 ) {
-    val labeled = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val actions = 2 + (if (canShare) 1 else 0) + (if (canOpenWith) 1 else 0) +
+        1 + (if (single) 1 else 0)
+    val iconOnly = narrow && actions >= 6
     Surface(shadowElevation = 8.dp) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp),
         ) {
-            BarAction(Icons.Filled.ContentCut, "Cut", onCut, Modifier.weight(1f))
-            BarAction(Icons.Filled.ContentCopy, "Copy", onCopy, Modifier.weight(1f))
-            if (canShare) BarAction(Icons.Filled.Share, "Share", onShare, Modifier.weight(1f))
+            BarAction(Icons.Filled.ContentCut, "Cut", onCut, Modifier.weight(1f), iconOnly = iconOnly)
+            BarAction(Icons.Filled.ContentCopy, "Copy", onCopy, Modifier.weight(1f), iconOnly = iconOnly)
+            if (canShare) BarAction(Icons.Filled.Share, "Share", onShare, Modifier.weight(1f), iconOnly = iconOnly)
             if (canOpenWith) BarAction(
                 Icons.Filled.OpenInNew, "Open with", onOpenWith, Modifier.weight(1f),
-                iconOnly = !labeled,
+                iconOnly = iconOnly,
             )
-            BarAction(Icons.Filled.Delete, "Delete", onDelete, Modifier.weight(1f))
-            if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename, Modifier.weight(1f))
+            BarAction(Icons.Filled.Delete, "Delete", onDelete, Modifier.weight(1f), iconOnly = iconOnly)
+            if (single) BarAction(Icons.Filled.DriveFileRenameOutline, "Rename", onRename, Modifier.weight(1f), iconOnly = iconOnly)
         }
     }
 }

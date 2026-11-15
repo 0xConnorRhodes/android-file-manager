@@ -44,7 +44,7 @@ import com.connor.filemanager.humanSize
 import com.connor.filemanager.ApkIcon
 import com.connor.filemanager.installApk
 import com.connor.filemanager.iconFor
-import com.connor.filemanager.launchDefault
+import com.connor.filemanager.launchExternal
 import com.connor.filemanager.mimeForFile
 import com.connor.filemanager.openRoute
 import com.connor.filemanager.play.isAudioFileName
@@ -224,7 +224,7 @@ private fun EntryList(vm: AppViewModel, index: Int, panel: PanelState) {
                                     vm.snackbar("Can't download \"${entry.name}\"")
                                 } else {
                                     val mime = mimeForFile(entry.name)
-                                    when (launchDefault(context, staged, mime)) {
+                                    when (launchExternal(context, staged, mime)) {
                                         com.connor.filemanager.LaunchResult.NO_HANDLER ->
                                             vm.showOpenWith(entry, staged, mime)
                                         com.connor.filemanager.LaunchResult.ERROR ->

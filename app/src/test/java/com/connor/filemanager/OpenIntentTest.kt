@@ -96,6 +96,18 @@ class OpenIntentTest {
     }
 
     @Test
+    fun launchExternalFallsToSheetWhenNothingResolves() {
+        // No VIEW handler for octet-stream in the bare Robolectric manifest:
+        // the decision must come from the query (never a blind startActivity,
+        // which can hit invisible trampoline handlers on real images) and
+        // route to the Open-with sheet.
+        assertEquals(
+            LaunchResult.NO_HANDLER,
+            launchExternal(context, stagedFile(), "application/octet-stream"),
+        )
+    }
+
+    @Test
     fun fileProviderUriResolvesThroughDeclaredProvider() {
         // The FileProvider must actually map a cache file (file_paths.xml
         // cache-path entry), the same URI round-trip share depends on.

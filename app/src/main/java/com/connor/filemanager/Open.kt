@@ -102,19 +102,24 @@ fun viewHandlers(context: Context, intent: Intent): List<ResolveInfo> {
 /** Result of launching the default handler for a staged file. */
 enum class LaunchResult { LAUNCHED, NO_HANDLER, ERROR }
 
-/** Try the system's default handler; NO_HANDLER means "no app can open this
- *  type" and the caller shows the Open-with sheet (the empty-list state,
- *  which offers "Open as…" exactly then). */
-fun launchDefault(context: Context, file: File, mime: String): LaunchResult =
-    try {
-        context.startActivity(viewFileIntent(context, file, mime))
+/** Try the system's default handler: decide from our own
+ *  MATCH_DEFAULT_ONLY query first (startActivity's resolution can hit
+ *  invisible trampoline handlers, a wallet pass-saver matches
+ *  application/octet-stream on some images, that "launch" to nothing),
+ *  then hand off. NO_HANDLER means "no app can open this type" and the
+ *  caller shows the Open-with sheet (the empty-list state). */
+fun launchExternal(context: Context, file: File, mime: String): LaunchResult {
+    val intent = viewFileIntent(context, file, mime)
+    if (viewHandlers(context, intent).isEmpty()) return LaunchResult.NO_HANDLER
+    return try {
+        context.startActivity(intent)
         LaunchResult.LAUNCHED
     } catch (e: android.content.ActivityNotFoundException) {
         LaunchResult.NO_HANDLER
     } catch (_: Exception) {
         LaunchResult.ERROR
     }
-
+}
 /** Open a file with one exact handler from the Open-with sheet. */
 fun launchHandler(context: Context, file: File, mime: String, activity: ComponentName): Boolean =
     try {
