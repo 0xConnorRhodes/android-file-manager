@@ -135,7 +135,13 @@ goto_download
 
 matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   local tag="$1"
-tap_expect() { # FILE EXPECTED_PKG, tap; if the resolver opens, pick the expected row (+Always)
+  local -A pkgmap=(
+    ["Test PDF A"]=com.e2e.handler.pdfa ["Test PDF B"]=com.e2e.handler.pdfb
+    ["Test Image A"]=com.e2e.handler.imga ["Test Image B"]=com.e2e.handler.imgb
+    ["Test Video"]=com.e2e.handler.vid ["Test Archive"]=com.e2e.handler.zipx
+    ["Test Docs"]=com.e2e.handler.doc
+  )
+tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always), assert PKG
   tapnode "$1"; sleep 2
   local F; F=$(wait_fg_change)
   if [ "$F" = "android" ]; then
@@ -150,10 +156,10 @@ tap_expect() { # FILE EXPECTED_PKG, tap; if the resolver opens, pick the expecte
       sleep 2
     done
     F=$(fg)
-    check "[$tag] $1 resolver -> $2 opens" "$2" "$F"
-    [ "$picked" = "YES" ] && check "[$tag] $1 resolver offered $2" "YES" "YES"
+    check "[$tag] $1 resolver -> $2 ($3) opens" "$3" "$F"
+    if [ "$picked" = "YES" ]; then check "[$tag] $1 resolver offered $2" "YES" "YES"; fi
   else
-    check "[$tag] $1 tap opens $2" "$2" "$F"
+    check "[$tag] $1 tap opens $3" "$3" "$F"
   fi
 }
 
@@ -202,14 +208,14 @@ tap_expect() { # FILE EXPECTED_PKG, tap; if the resolver opens, pick the expecte
   close_extras
 
   say "== [$tag] image tap (imga handles png/jpg/gif/webp; imgb present for png -> resolver expected)"
-  tap_expect e2e_open.png "Test Image B"   # two image handlers: resolver path
+  tap_expect e2e_open.png "Test Image B" com.e2e.handler.imgb   # two image handlers: resolver path
   close_extras
-  tap_expect e2e_open.jpg "Test Image A"
+  tap_expect e2e_open.jpg "Test Image A" com.e2e.handler.imga
   shot "mx-$tag-05-jpg-imga"; close_extras
 
   for pair in "mp4:Test Video" "zip:Test Archive" "docx:Test Docs" "gif:Test Image A" "webp:Test Image A"; do
     t="${pair%%:*}"; exp="${pair##*:}"
-    tap_expect "e2e_open.$t" "$exp"
+    tap_expect "e2e_open.$t" "$exp" "${pkgmap[$exp]:-$exp}"
     shot "mx-$tag-06-$t"; close_extras
   done
 
