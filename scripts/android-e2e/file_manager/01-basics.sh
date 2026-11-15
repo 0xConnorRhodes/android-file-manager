@@ -32,6 +32,10 @@ type_into_field_at() { # X Y TEXT, focus field, clear, type, dismiss IME
 
 # ---------- setup ----------
 diag "granting all-files access"
+# Fresh app state every run: panel locations persist in DataStore, so a
+# reused AVD would relaunch straight into the previous folder and the
+# "Internal Memory" title wait below would never see the root.
+adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb_e shell "rm -rf /storage/emulated/0/E2EDir /storage/emulated/0/Download/E2EDir \

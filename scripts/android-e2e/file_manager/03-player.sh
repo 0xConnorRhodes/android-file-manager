@@ -24,7 +24,11 @@ long_press_text() { # TEXT, press-and-hold at the node's center (first match =
 }
 
 # ---------- setup ----------
-diag "storage access + seed files"
+diag "granting all-files access + seed files"
+# Fresh app state every run: panel locations persist in DataStore, so a
+# reused AVD would relaunch straight into the previous folder (this bit
+# 03 once 02-share left the panel on Download).
+adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell am force-stop "$PKG" 2>/dev/null || true
 adb_e shell "rm -f '/storage/emulated/0/Music/e2e_song_one.wav' \
