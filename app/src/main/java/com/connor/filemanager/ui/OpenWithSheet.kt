@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.CheckCircle
@@ -61,7 +63,11 @@ fun OpenWithSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding()) {
+        // Scrollable: handler rows + the six Open-as types overflow a phone
+        // screen's sheet; unscrollable content clipped the last rows (e2e).
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
+        ) {
             Text(
                 "Open with",
                 style = MaterialTheme.typography.titleLarge,

@@ -30,9 +30,15 @@ class Server(paramiko.ServerInterface):
         return paramiko.AUTH_FAILED
 
     def get_allowed_auths(self, username):
-        return "publickey"
+        return "password,publickey"
 
     def check_auth_password(self, username, password):
+        # Part 2 of 01-basics walks the wizard with demo/testpass; part 3
+        # uses pubkey. Without this branch the password leg could never pass.
+        if username == "demo" and password == "testpass":
+            log("AUTH OK (password)")
+            return paramiko.AUTH_SUCCESSFUL
+        log("AUTH FAIL (password)")
         return paramiko.AUTH_FAILED
 
     def check_channel_shell_request(self, channel):
