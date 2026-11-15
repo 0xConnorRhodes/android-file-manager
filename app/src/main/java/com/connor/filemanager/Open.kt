@@ -92,11 +92,26 @@ fun handlerViewIntent(context: Context, file: File, mime: String, activity: Comp
     viewFileIntent(context, file, mime).apply { component = activity }
 
 /** Handlers for [intent], MATCH_DEFAULT_ONLY like launchers resolve,
- *  labeled and alphabetized so the sheet is deterministic for tests and users. */
+ *  junk trampolines removed (the reference strips them too), labeled and
+ *  alphabetized so the sheet is deterministic for tests and users. */
 fun viewHandlers(context: Context, intent: Intent): List<ResolveInfo> {
     val pm = context.packageManager
     return pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        .filterNot { isJunkHandler(it) }
         .sortedBy { runCatching { it.loadLabel(pm).toString() }.getOrDefault("").lowercase() }
+}
+
+/** "Handlers" that match everything but show nothing: wallet/deeplink
+ *  trampolines (google_apis images ship one that claims octet-stream and
+ *  closes without rendering) and save-to pickers. A behavior study of the
+ *  showed the same defence: the reference strips such entries
+ *  from the VIEW candidate list. Name-based, lowercase substring. */
+private val JUNK_HANDLER_HINTS = listOf("deeplink", "savepkpass", "savetodrive", "aliassave")
+
+fun isJunkHandler(ri: ResolveInfo): Boolean {
+    val name = (ri.activityInfo?.name ?: "") + " " + (ri.activityInfo?.packageName ?: "")
+    val lower = name.lowercase()
+    return JUNK_HANDLER_HINTS.any { it in lower }
 }
 
 /** Result of launching the default handler for a staged file. */

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,6 +106,32 @@ class OpenIntentTest {
             LaunchResult.NO_HANDLER,
             launchExternal(context, stagedFile(), "application/octet-stream"),
         )
+    }
+
+    @Test
+    fun junkTrampolineHandlersAreFiltered() {
+        fun info(pkg: String, cls: String): android.content.pm.ResolveInfo {
+            val ri = android.content.pm.ResolveInfo()
+            ri.activityInfo = android.content.pm.ActivityInfo().apply {
+                packageName = pkg
+                name = cls
+            }
+            return ri
+        }
+        assertTrue(
+            isJunkHandler(info(
+                "com.google.android.gms",
+                "com.google.android.gms.pay.deeplink.AliasSavePkPassActivity",
+            )),
+        )
+        assertFalse(isJunkHandler(info(
+            "com.google.android.apps.docs",
+            "com.google.android.apps.viewer.PdfViewerActivity",
+        )))
+        assertFalse(isJunkHandler(info(
+            "com.google.android.apps.photos",
+            "com.google.android.apps.photos.pager.HostPhotoPagerActivity",
+        )))
     }
 
     @Test
