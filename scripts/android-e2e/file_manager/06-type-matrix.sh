@@ -161,9 +161,12 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
       swipe_up; tapnode "$1" && break
     done
     if ! tapnode "$1"; then
-      say "[$tag] '$1' still not visible after scroll; on-screen rows:"
-      dump | grep -oE 'text="[^"]{3,40}"' | sort -u | head -16 >&2
-      check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0
+      sleep 2.5   # let edge-glow/settle animations end, then one more try
+      if tapnode "$1"; then sleep 2; else
+        say "[$tag] '$1' still not visible after scroll"
+        shot "mx-$tag-fail-$1"
+        check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0
+      fi
     fi
   fi
   sleep 2
