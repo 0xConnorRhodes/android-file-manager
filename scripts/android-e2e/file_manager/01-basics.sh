@@ -34,10 +34,12 @@ type_into_field_at() { # X Y TEXT, focus field, clear, type, dismiss IME
 diag "granting all-files access"
 adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
-adb_e shell rm -rf /storage/emulated/0/E2EDir /storage/emulated/0/Download/E2EDir \
-    '/storage/emulated/0/E2EDir (1)'  # stale conflict-rename leftovers grow
+adb_e shell "rm -rf /storage/emulated/0/E2EDir /storage/emulated/0/Download/E2EDir \
+    '/storage/emulated/0/E2EDir (1)'"  # stale conflict-rename leftovers grow
                                       # the root list and push "Music" below
                                       # the fold for later scenarios' taps
+                                      # (single string: adb joins argv, so the
+                                      # parens must be quoted REMOTELY too)
 
 # ---------- part 1: local flows ----------
 e2e_launch "$PKG/.MainActivity"

@@ -202,7 +202,10 @@ adb_e push "$seed_dir/e2e_open.wav" /storage/emulated/0/Download/ >/dev/null
 adb_e push /tmp/fm_e2e_open.png /storage/emulated/0/Download/e2e_open.png >/dev/null
 adb_e push /tmp/fm_e2e_open.pdf /storage/emulated/0/Download/e2e_open.pdf >/dev/null
 adb_e push /tmp/fm_e2e_open.bin /storage/emulated/0/Download/e2e_open.bin >/dev/null
-adb_e shell rm -rf /storage/emulated/0/Download/E2EDir '/storage/emulated/0/Download/E2EDir (1)'
+adb_e shell rm -rf /storage/emulated/0/Download/E2EDir
+adb_e shell "rm -rf '/storage/emulated/0/Download/E2EDir (1)'"  # stale leftovers;
+    # multi-arg adb shell joins argv with spaces, so parens must ride inside a
+    # single quoted command string or the remote sh sees bare ( (syntax error)
 
 FOLD=false
 is_fold_avd && FOLD=true
