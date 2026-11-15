@@ -1,3 +1,45 @@
+* Tap opens externally, Open-with sheet, in-app text viewer (v16)
+<2026-11-15 Sat>
+
+File opening rebuilt on a behavior study of a commercial Android file manager
+(the studied manager's opening flow).
+Tapping a regular file now opens it with the device's handler for its real
+MIME type (ACTION_VIEW + FileProvider content URI, FLAG_GRANT_READ, the
+system resolver handles ambiguity). Two exceptions stay in-app: audio keeps
+playing in the mini player (remote audio now stages a cache copy instead of
+the "not supported" snackbar) and text files open in a new full-screen
+text viewer (monospace, selection support, 2 MB cap with a truncation
+note; reads over Fs so remote files work). Local .apk taps still install.
+
+A proper "Open with" sheet replaces the old "Can't open yet"
+snackbar: it lists the handlers resolved for the file (MATCH_DEFAULT_ONLY,
+junk wallet/deeplink trampolines filtered out the way the reference manager's
+removes junk), and offers "Open as…" with the pinned type
+array (Image image/*, Music audio/*, Video video/*, Document text/*,
+Archive application/zip, Any */*), choosing a type re-resolves the list
+against the overridden MIME. Reached from the selection bar's new
+"Open with" action (single regular file; whole bar flips icon-only on
+narrow screens when six actions crowd it) and automatically when a tap
+finds no handler (the empty-list state). Remote files stage into
+cache/opens (new FileProvider cache-path, 24 h prune) before handoff.
+
+Decision order: query handlers first, never
+blind-startActivity (GMS's pass-saver trampoline matches octet-stream on
+google_apis and "launches" to nothing), one handler or system default →
+launch, none → sheet.
+
+Tests: OpenRouteTest (routing, Open-as type list, text decode/heads) and
+OpenIntentTest (Robolectric: provider URI round-trip, grants, type
+override; isIncludeAndroidResources + FileProvider static-cache reset)
+— 65 unit tests green. e2e: new 05-open-external.sh runs every flow in
+both postures on the phone AVD (wm-size unfold + cycles) and on a real
+pixel_9_pro_fold AVD (adb emu fold/unfold, cover-display screenshots while
+folded); screenshots read in all postures. Fixture fixes en route: the
+test SFTP server now accepts demo/testpass and actually serves files
+(paramiko ServerInterface defaults answer OP_UNSUPPORTED), quotes parens
+paths into single adb shell strings, and 01-basics scrolls the SAF picker
+to sftpkey.
+
 * Readable status bar in dark mode
 <2026-11-11 Wed>
 
