@@ -25,6 +25,7 @@ PKG="${E2E_PKG:?}"
 export PATH="/run/current-system/sw/bin:$PATH"
 
 diag() { echo "[file_manager-matrix] $*"; }
+say() { echo "MATRIX: $*"; }
 fail() { echo "e2e: FAIL, $*" >&2; exit 1; }
 PASS=0; FAIL=0
 
