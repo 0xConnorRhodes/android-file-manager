@@ -41,7 +41,7 @@ tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both att
   done
   return 1; }
 long_press() { for i in $(seq 8); do
-    if e2e_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
+    if fm_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
       local pos; pos=$(cat /tmp/fm-mx-pos)
       adb_e shell input swipe $pos $pos 900 && sleep 1.5 && return 0
     fi
@@ -167,7 +167,13 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
     done
     if ! tapnode "$1"; then
       sleep 2.5   # let edge-glow/settle animations end, then one more try
-      if tapnode "$1"; then sleep 2; else
+      if ! tapnode "$1"; then
+        # the tap may have landed late and opened the handler anyway
+        F=$(fg)
+        if [ "$F" = "${pkgmap[$exp]:-$exp}" ]; then
+          check "[$tag] $1 tap opens $3 (late tap)" "$3" "$F"
+          shot "mx-$tag-06-$t"; close_extras; return 0
+        fi
         say "[$tag] '$1' still not visible after scroll"
         shot "mx-$tag-fail-$1"
         check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0
