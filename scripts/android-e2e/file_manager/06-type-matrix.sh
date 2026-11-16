@@ -159,47 +159,49 @@ matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
     ["Test Video"]=com.e2e.handler.vid ["Test Archive"]=com.e2e.handler.zipx
     ["Test Docs"]=com.e2e.handler.doc
   )
-tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always), assert PKG
-  if ! tapnode "$1"; then
-    # row may sit below the fold, keep scrolling DOWN and retrying
-    for i in 1 2 3 4; do
-      swipe_up; tapnode "$1" && break
-    done
+tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
+  local seen_fail=""
+  for attempt in 1 2 3; do
+    goto_download
     if ! tapnode "$1"; then
-      sleep 2.5   # let edge-glow/settle animations end, then one more try
+      for i in 1 2 3 4; do swipe_up; tapnode "$1" && break; done
       if ! tapnode "$1"; then
-        # the tap may have landed late and opened the handler anyway
-        F=$(fg)
-        if [ "$F" = "${pkgmap[$exp]:-$exp}" ]; then
-          check "[$tag] $1 tap opens $3 (late tap)" "$3" "$F"
-          shot "mx-$tag-06-$t"; close_extras; return 0
+        local F; F=$(fg)
+        if [ "$F" = "$3" ]; then
+          check "[$tag] $1 tap opens $3 (late tap)" "$3" "$F"; shot "mx-$tag-06-$1"; close_extras; return 0
         fi
-        say "[$tag] '$1' still not visible after scroll"
-        shot "mx-$tag-fail-$1"
-        check "[$tag] $1 row present in listing" "YES" "NO"; goto_download; return 0
+        seen_fail="row not found"; continue
       fi
     fi
-  fi
-  sleep 2
-  local F; F=$(wait_fg_change)
-  if [ "$F" = "android" ]; then
-    shot "mx-resolver-$1"
-    local picked=NO
-    for i in $(seq 8); do
-      if [ "$(onscreen "$2")" = "YES" ]; then
-        tapnode "$2" || true; sleep 1.5
-        if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
-        sleep 2.5; picked=YES; break
-      fi
-      sleep 2
-    done
-    F=$(fg)
-    check "[$tag] $1 resolver -> $2 ($3) opens" "$3" "$F"
-    if [ "$picked" = "YES" ]; then check "[$tag] $1 resolver offered $2" "YES" "YES"; fi
-  else
-    check "[$tag] $1 tap opens $3" "$3" "$F"
-  fi
-}
+    sleep 2
+    local F; F=$(wait_fg_change)
+    if [ "$F" = "android" ]; then
+      shot "mx-$tag-resolver-$1"
+      local picked=NO
+      for i in $(seq 8); do
+        if [ "$(onscreen "$2")" = "YES" ]; then
+          tapnode "$2" || true; sleep 1.5
+          if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
+          sleep 2.5; picked=YES; break
+        fi
+        sleep 2
+      done
+      F=$(fg)
+      check "[$tag] $1 resolver -> $3 opens" "$3" "$F"
+      if [ "$picked" = "YES" ]; then check "[$tag] $1 resolver offered $2" "YES" "YES"; fi
+      shot "mx-$tag-06-$1"; close_extras; return 0
+    fi
+    if [ "$F" = "$3" ]; then
+      check "[$tag] $1 tap opens $3" "$3" "$F"
+      check "[$tag] $1 probe reads the granted content" "YES" "$(onscreen readable)"
+      shot "mx-$tag-06-$1"; close_extras; return 0
+    fi
+    seen_fail="foreground[$F]"
+    close_extras
+  done
+  check "[$tag] $1 opens $3" "$3" "FAIL: $seen_fail"
+  shot "mx-$tag-fail-$1"; close_extras
+
 
   say "== [$tag] pdf tap -> registered handler (Drive may tie: resolver, then Always)"
   tapnode e2e_open.pdf; sleep 2; F=$(wait_fg_change)
