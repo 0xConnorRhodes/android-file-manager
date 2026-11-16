@@ -1,3 +1,35 @@
+* v17: FIX, tap did nothing on real devices (package visibility)
+<2026-11-16 Sun>
+
+Connor's field report: every tap (PDF, image, anything) showed the
+"no app can open this file type" sheet instead of opening, and the
+Open-as options were dead. Root cause: Android 11+ package visibility.
+Without a <queries> declaration, queryIntentActivities hides ALL
+third-party ACTION_VIEW handlers on user builds, so launchExternal saw
+zero handlers for every type and fell to the sheet. v16's e2e missed it:
+google_apis AVDs leave GMS-signed apps (Drive/Photos) visible by
+exemption, so the multi-handler real-device case was never exercised.
+
+Fix: <queries><intent ACTION_VIEW mimeType=*/></queries> in the manifest
+(the same tax any manager pays). Reproduced on a fresh AVD with two
+non-GMS test PDF handlers installed (system pm sees 3 handlers, the app
+saw 0); after the fix the app sees all of them.
+
+- The Open-with sheet now lists EVERY registered handler for the type
+  (query without MATCH_DEFAULT_ONLY, any of them is launchable via the
+  explicit component), not just default-capable ones.
+- Open-with entry point unchanged (selection bar "Open with"; tap falls
+  to the sheet only when no handler exists).
+
+New e2e scenario 06-type-matrix: installs seven throwaway handler apps
+(handlers/ project: 2× PDF, 2× image, video, zip, docs, each echoes the
+granted content bytes on screen) and asserts every supported type end to
+end: pdf/png/jpg/gif/webp open in a registered handler (default via tap,
+non-default via the sheet), mp4/zip/docx likewise, apk → installer, bin
+(unknown) → the no-app sheet, mp3/txt stay in-app. 44-51 rows per run,
+folded + unfolded postures incl. real fold AVD legs; all green, with
+screenshots. Unit tests unchanged-green (65).
+
 * Tap opens externally, Open-with sheet, in-app text viewer (v16)
 <2026-11-15 Sat>
 
