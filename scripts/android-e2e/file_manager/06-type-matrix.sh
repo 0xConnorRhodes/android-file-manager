@@ -52,7 +52,9 @@ fg() { adb_e shell dumpsys activity activities 2>/dev/null |
        grep -E 'topResumedActivity|mResumedActivity' |
        sed -E 's/.*u0 ([^\/ ]+).*/\1/' | head -1 | tr -d '\r'; }
 wait_fg_change() { for i in $(seq 10); do local f; f=$(fg)
-  [ "$f" != "$PKG" ] && { echo "$f"; return 0; }; sleep 1.5; done; echo "$PKG"; }
+  if [ "$f" != "$PKG" ]; then echo "$f"; return 0; fi
+  sleep 1.5
+ done; echo "$PKG"; }
 swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
              adb_e shell input swipe $((W/2)) 1600 $((W/2)) 700 300; sleep 1.2; }
 check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1))
@@ -89,9 +91,11 @@ openwith_rows() { # labels..., scroll the sheet, report which labels became visi
   local found=""
   for i in 1 2 3; do
     for label in "$@"; do
-      [ "$(onscreen "$label")" = "YES" ] && case " $found " in *" $label "*) ;; *) found="$found $label";; esac
+      if [ "$(onscreen "$label")" = "YES" ]; then
+        case " $found " in *" $label "*) ;; *) found="$found $label";; esac
+      fi
     done
-    [ -n "$found" ] && break
+    if [ -n "$found" ]; then break; fi
     swipe_up
   done
   echo "$found"
@@ -177,8 +181,8 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
     local picked=NO
     for i in $(seq 8); do
       if [ "$(onscreen "$2")" = "YES" ]; then
-        tapnode "$2" && sleep 1.5
-        [ "$(onscreen "Always")" = "YES" ] && tapnode Always
+        tapnode "$2" || true; sleep 1.5
+        if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
         sleep 2.5; picked=YES; break
       fi
       sleep 2
@@ -198,8 +202,8 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
     shot "mx-$tag-01a-resolver"
     for i in $(seq 8); do
       if [ "$(onscreen "Test PDF A")" = "YES" ]; then
-        tapnode "Test PDF A" && sleep 1.5
-        [ "$(onscreen "Always")" = "YES" ] && tapnode Always
+        tapnode "Test PDF A" || true; sleep 1.5
+        if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
         sleep 2.5; break
       fi
       sleep 2
@@ -265,7 +269,10 @@ tap_expect() { # FILE LABEL PKG, tap; if the resolver opens, pick LABEL (+Always
   tapnode e2e_open.mp3; sleep 2.5
   check "[$tag] mp3 tap stays in-app" "$PKG" "$(fg)"
   local seen=NO
-  for i in $(seq 10); do [ "$(onscreen Pause)" = "YES" ] && { seen=YES; break; }; sleep 1.5; done
+  for i in $(seq 10); do
+    if [ "$(onscreen Pause)" = "YES" ]; then seen=YES; break; fi
+    sleep 1.5
+  done
   check "[$tag] mp3 player visible" "YES" "$seen"
   shot "mx-$tag-09-mp3-player"
   tapnode "Stop playback" || true; sleep 1; goto_download
