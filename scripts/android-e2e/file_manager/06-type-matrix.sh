@@ -59,6 +59,7 @@ for m in re.finditer(r"(?:text|content-desc)=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(
 sys.exit(1)'
 }
 onscreen() { dump | grep -qF "$1" && echo YES || echo NO; }
+onscreen_nodelay() { e2e_dump | grep -qF "$1" && echo YES || echo NO; }
 tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both attrs)
   for i in $(seq 8); do
     if e2e_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
@@ -103,14 +104,17 @@ goto_download() {
     fi
   done
   for i in 1 2; do fg | grep -q connor.filemanager || { e2e_launch "$PKG/.MainActivity"; sleep 4; }; break; done
-  if [ "$(onscreen e2e_open)" = "NO" ]; then
-    tapnode Download || true; sleep 2
-    if [ "$(onscreen e2e_open)" = "NO" ]; then
+  # already on the Download listing? (exact row match, probe screens echo
+  # file names too, so substring checks lie)
+  if [ "$(onscreen_nodelay "e2e_open.apk")" != "YES" ]; then
+    if fm_node_center "Download" >/dev/null 2>&1; then
+      tapnode "Download"; sleep 2
+    else
       tapnode "INTERNAL MEMORY" || true; sleep 2
-      tapnode Download || true; sleep 2
+      tapnode "Download" || true; sleep 2
     fi
   fi
-  [ "$(onscreen e2e_open)" = "YES" ] || fail "never reached the seeded Download listing"
+  [ "$(onscreen_nodelay "e2e_open.apk")" = "YES" ] || fail "never reached the seeded Download listing"
   # NOTE: no scroll-reset here, a big downward swipe at the list top IS the
   # pull-to-refresh gesture; rows are found by adaptive scrolling in tap_expect.
 }
