@@ -299,7 +299,12 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   for attempt in 1 2 3; do
     goto_download
     long_press e2e_open.pdf
-    if [ "$(onscreen "Open with")" = "YES" ]; then selection_ok=YES; break; fi
+    # the selection bar animates in; poll instead of a single instant check
+    for i in $(seq 8); do
+      [ "$(onscreen "Open with")" = "YES" ] && { selection_ok=YES; break; }
+      sleep 1.5
+    done
+    [ "$selection_ok" = "YES" ] && break
     close_extras
   done
   check "[$tag] selection offers Open with" "YES" "$selection_ok"
