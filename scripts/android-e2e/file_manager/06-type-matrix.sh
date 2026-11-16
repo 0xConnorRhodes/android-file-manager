@@ -108,14 +108,18 @@ goto_download() {
   # file names too, so substring checks lie)
   local seen=NO
   for i in 1 2 3 4 5 6 7 8; do
-    if [ "$(onscreen "e2e_open.apk")" = "YES" ]; then seen=YES; break; fi
-    # clear a stray selection mode (toggling rows in this state misfires)
+    # already in the Download folder (breadcrumb exact "DOWNLOAD", the row at
+    # root is "Download", different case)? callers scroll to their own rows.
+    if [ "$(onscreen "DOWNLOAD")" = "YES" ]; then seen=YES; break; fi
     if [ "$(onscreen "item(s) selected")" = "YES" ]; then
       tapnode "Clear selection" || true; sleep 1.5; continue
     fi
-    if [ "$(onscreen "Download")" = "YES" ]; then tapnode "Download" || true
-    else tapnode "INTERNAL MEMORY" || true; tapnode "Download" || true; fi
-    sleep 2
+    if fm_node_center "Download" >/dev/null 2>&1; then
+      tapnode "Download"; sleep 2.5
+    else
+      tapnode "INTERNAL MEMORY" || true; sleep 2
+      tapnode "Download" || true; sleep 2
+    fi
   done
   [ "$seen" = "YES" ] || { shot "mx-$tag-goto-fail"; fail "never reached the seeded Download listing"; }
   # NOTE: no scroll-reset here, a big downward swipe at the list top IS the
