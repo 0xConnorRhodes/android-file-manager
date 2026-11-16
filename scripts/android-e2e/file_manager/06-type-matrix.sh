@@ -273,9 +273,17 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
 
   say "== [$tag] add Test PDF B (2nd handler) -> Open with lists ALL, non-default opens"
   adb_e install -r "$BUILD_DIR/app/build/outputs/apk/pdfb/debug/app-pdfb-debug.apk" >/dev/null || fail "install pdfb failed"
-  long_press e2e_open.pdf
-  check "[$tag] selection offers Open with" "YES" "$(onscreen "Open with")"
+  sleep 3   # let the package install settle; a long-press during the churn is eaten
+  local selection_ok=NO
+  for attempt in 1 2 3; do
+    goto_download
+    long_press e2e_open.pdf
+    if [ "$(onscreen "Open with")" = "YES" ]; then selection_ok=YES; break; fi
+    close_extras
+  done
+  check "[$tag] selection offers Open with" "YES" "$selection_ok"
   shot "mx-$tag-02-selection-bar"
+  if [ "$selection_ok" != "YES" ]; then close_extras; return 0; fi
   tapnode "Open with" || { check "[$tag] Open with tap" "tapped" "failed"; close_extras; return 0; }
   ROWS=$(openwith_rows "Test PDF A" "Test PDF B" "PDF viewer")
   say "[$tag] open-with rows visible:[$ROWS]"
