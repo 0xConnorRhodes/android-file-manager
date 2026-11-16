@@ -164,6 +164,33 @@ e2e_launch "$PKG/.MainActivity"
 sleep 4
 goto_download
 
+# Resolve the system resolver UI (two layouts seen across images):
+#  A) app grid + Always/Just once buttons after picking
+#  B) "Open with <default>" suggestion + Just once/Always + "Use a different app"
+# Polls until EXPECTED_PKG is foreground (or gives up).
+resolver_open_expect() { # LABEL EXPECTED_PKG
+  local label="$1" pkg="$2" i
+  for i in $(seq 10); do
+    local f; f=$(fg)
+    if [ "$f" = "$pkg" ]; then check "[$tag] resolver -> $pkg opens" "$pkg" "$f"; return 0; fi
+    if [ "$f" != "android" ]; then break; fi   # resolver gone, something else opened
+    if [ "$(onscreen "Just once")" = "YES" ] && [ "$(onscreen "Open with $label")" = "YES" ]; then
+      tapnode "Just once" || true; sleep 2; continue     # layout B: suggestion open
+    fi
+    if [ "$(onscreen "Always")" = "YES" ] && [ "$(onscreen "Open with $label")" = "YES" ]; then
+      tapnode "Always" || true; sleep 2; continue         # layout B: default open
+    fi
+    if [ "$(onscreen "$label")" = "YES" ]; then
+      tapnode "$label" || true; sleep 2                   # layout A: pick the app row
+      if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
+      sleep 2; continue
+    fi
+    sleep 2
+  done
+  f=$(fg)
+  check "[$tag] resolver -> $pkg opens" "$pkg" "$f"
+}
+
 matrix_pass() { # TAG, one full pass of every type row in the CURRENT posture
   local tag="$1"
   local -A pkgmap=(
@@ -199,18 +226,7 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
     local F; F=$(wait_fg_change)
     if [ "$F" = "android" ]; then
       shot "mx-$tag-resolver-$1"
-      local picked=NO
-      for i in $(seq 8); do
-        if [ "$(onscreen "$2")" = "YES" ]; then
-          tapnode "$2" || true; sleep 1.5
-          if [ "$(onscreen "Always")" = "YES" ]; then tapnode "Always" || true; fi
-          sleep 2.5; picked=YES; break
-        fi
-        sleep 2
-      done
-      F=$(fg)
-      check "[$tag] $1 resolver -> $3 opens" "$3" "$F"
-      if [ "$picked" = "YES" ]; then check "[$tag] $1 resolver offered $2" "YES" "YES"; fi
+      resolver_open_expect "$2" "$3"
       shot "mx-$tag-06-$1"; close_extras; return 0
     fi
     if [ "$F" = "$3" ]; then
