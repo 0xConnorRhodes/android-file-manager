@@ -58,10 +58,15 @@ tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both att
 long_press() { for i in $(seq 8); do
     if fm_node_center "$1" >/tmp/fm-mx-pos 2>/dev/null; then
       local pos; pos=$(cat /tmp/fm-mx-pos)
-      adb_e shell input swipe $pos $pos 900 && sleep 1.5 && return 0
+      say "long_press '$1' at ($pos) attempt $i"
+      adb_e shell input swipe $pos $pos 900
+      sleep 1.5
+      say "long_press fired; fg now: $(fg)"
+      return 0
     fi
     sleep 1.5
   done
+  say "long_press: '$1' never found"
   return 1; }
 fg() { adb_e shell dumpsys activity activities 2>/dev/null |
        grep -E 'topResumedActivity|mResumedActivity' |
@@ -282,6 +287,8 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
     close_extras
   done
   check "[$tag] selection offers Open with" "YES" "$selection_ok"
+  say "[$tag] visible texts at selection-check time:"
+  dump | grep -oE 'text="[^"]{3,40}"' | sort -u | head -14 >&2
   shot "mx-$tag-02-selection-bar"
   if [ "$selection_ok" != "YES" ]; then close_extras; return 0; fi
   tapnode "Open with" || { check "[$tag] Open with tap" "tapped" "failed"; close_extras; return 0; }
