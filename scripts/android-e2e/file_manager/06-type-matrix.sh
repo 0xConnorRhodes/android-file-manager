@@ -78,6 +78,13 @@ check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1))
 shot() { e2e_screenshot "$1"; }
 
 goto_download() {
+  # system ANR/dialog guard: "Wait" keeps the app, "Close app" would kill it
+  for i in 1 2 3; do
+    if [ "$(onscreen "isn't responding")" = "YES" ]; then
+      say "ANR dialog visible, tapping Wait"
+      tapnode "Wait" || true; sleep 3
+    fi
+  done
   for i in 1 2; do fg | grep -q connor.filemanager || { e2e_launch "$PKG/.MainActivity"; sleep 4; }; break; done
   if [ "$(onscreen e2e_open)" = "NO" ]; then
     tapnode Download || true; sleep 2
