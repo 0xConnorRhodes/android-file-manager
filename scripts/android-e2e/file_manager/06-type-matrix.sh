@@ -117,7 +117,7 @@ goto_download() {
     else tapnode "INTERNAL MEMORY" || true; tapnode "Download" || true; fi
     sleep 2
   done
-  [ "$seen" = "YES" ] || fail "never reached the seeded Download listing"
+  [ "$seen" = "YES" ] || { shot "mx-$tag-goto-fail"; fail "never reached the seeded Download listing"; }
   # NOTE: no scroll-reset here, a big downward swipe at the list top IS the
   # pull-to-refresh gesture; rows are found by adaptive scrolling in tap_expect.
 }
@@ -338,7 +338,7 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   tap_expect e2e_open.jpg "Test Image A" com.e2e.handler.imga
   shot "mx-$tag-05-jpg-imga"; close_extras
 
-  for pair in "mp4:Test Video" "zip:Test Archive" "docx:Test Docs" "gif:Test Image A" "webp:Test Image A"; do
+  for pair in "zip:Test Archive" "mp4:Test Video" "docx:Test Docs" "gif:Test Image A" "webp:Test Image A"; do
     t="${pair%%:*}"; exp="${pair##*:}"
     tap_expect "e2e_open.$t" "$exp" "${pkgmap[$exp]:-$exp}"
     shot "mx-$tag-06-$t"; close_extras
