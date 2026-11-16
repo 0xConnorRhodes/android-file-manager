@@ -35,7 +35,17 @@ fail() { echo "e2e: FAIL, $*" >&2; exit 1; }
 PASS=0; FAIL=0
 
 # ---- helpers over lib.sh (same dump discipline) ----
-dump() { e2e_dump; }  # lib.sh: rm-first + 3 retries, single dumps flake on long lists
+# Guest-side OOM: with several emulators on one host, the guest's low-memory
+# killer takes uiautomator down mid-dump (we watched "Killed" eat dumps).
+# If e2e_dump comes back empty, drop the guest's background apps and retry.
+dump() {
+  local out
+  out=$(e2e_dump)
+  if [ -n "$out" ]; then echo "$out"; return 0; fi
+  adb_e shell am kill-all >/dev/null 2>&1
+  sleep 2
+  e2e_dump
+}
 onscreen() { dump | grep -qF "$1" && echo YES || echo NO; }
 tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both attrs)
   for i in $(seq 8); do
