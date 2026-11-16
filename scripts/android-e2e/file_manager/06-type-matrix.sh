@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # file_manager: EVERY supported file type, end to end, on a multi-handler AVD.
 #
+# (set -e is softened right after lib.sh: this scenario probes many flaky
+# UI states and records failures per row instead of dying on the first
+# non-zero helper return. Fatal junctures use explicit `fail`.)
+#
 # Installs 7 throwaway "Test *" handler apps (built on first use from the
 # handlers/ gradle project next to this script, product flavors per handler,
 # each registers VIEW intent-filters for its types and PROVES it can read the
@@ -24,6 +28,7 @@
 PKG="${E2E_PKG:?}"
 export PATH="/run/current-system/sw/bin:$PATH"
 
+set +e  # lib.sh exports set -euo pipefail; row failures are recorded, not fatal
 diag() { echo "[file_manager-matrix] $*"; }
 say() { echo "MATRIX: $*"; }
 fail() { echo "e2e: FAIL, $*" >&2; exit 1; }
