@@ -201,7 +201,7 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   done
   check "[$tag] $1 opens $3" "$3" "FAIL: $seen_fail"
   shot "mx-$tag-fail-$1"; close_extras
-
+}
 
   say "== [$tag] pdf tap -> registered handler (Drive may tie: resolver, then Always)"
   tapnode e2e_open.pdf; sleep 2; F=$(wait_fg_change)
