@@ -62,9 +62,10 @@ shot() { e2e_screenshot "$1"; }
 goto_download() {
   for i in 1 2; do fg | grep -q connor.filemanager || { e2e_launch "$PKG/.MainActivity"; sleep 4; }; break; done
   if [ "$(onscreen e2e_open)" = "NO" ]; then
-    tapnode Download && sleep 2
+    tapnode Download || true; sleep 2
     if [ "$(onscreen e2e_open)" = "NO" ]; then
-      tapnode "INTERNAL MEMORY" && sleep 2 && tapnode Download && sleep 2
+      tapnode "INTERNAL MEMORY" || true; sleep 2
+      tapnode Download || true; sleep 2
     fi
   fi
   # reset scroll so rows near the top (apk) are findable again
@@ -78,7 +79,7 @@ close_extras() {
     local f; f=$(fg)
     if ! echo "$f" | grep -q connor.filemanager; then adb_e shell input keyevent 4; sleep 1.5; continue; fi
     if [ "$(onscreen "Open with")" = "YES" ]; then adb_e shell input keyevent 4; sleep 1.5; continue; fi
-    if [ "$(onscreen "item(s) selected")" = "YES" ]; then tapnode "Clear selection" && sleep 1; continue; fi
+    if [ "$(onscreen "item(s) selected")" = "YES" ]; then tapnode "Clear selection" || true; sleep 1; continue; fi
     break
   done
   goto_download
