@@ -107,9 +107,13 @@ goto_download() {
   # already on the Download listing? (exact row match, probe screens echo
   # file names too, so substring checks lie)
   local seen=NO
-  for i in 1 2 3 4 5 6; do
-    [ "$(onscreen_nodelay "e2e_open.apk")" = "YES" ] && { seen=YES; break; }
-    if [ "$(onscreen_nodelay "Download")" = "YES" ]; then tapnode "Download" || true
+  for i in 1 2 3 4 5 6 7 8; do
+    if [ "$(onscreen "e2e_open.apk")" = "YES" ]; then seen=YES; break; fi
+    # clear a stray selection mode (toggling rows in this state misfires)
+    if [ "$(onscreen "item(s) selected")" = "YES" ]; then
+      tapnode "Clear selection" || true; sleep 1.5; continue
+    fi
+    if [ "$(onscreen "Download")" = "YES" ]; then tapnode "Download" || true
     else tapnode "INTERNAL MEMORY" || true; tapnode "Download" || true; fi
     sleep 2
   done
