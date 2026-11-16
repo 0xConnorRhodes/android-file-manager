@@ -333,7 +333,14 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   done
 
   say "== [$tag] apk tap -> package installer"
-  if ! tapnode e2e_open.apk; then swipe_up; tapnode e2e_open.apk || { check "[$tag] apk row present" "YES" "NO"; close_extras; return 0; }; fi
+  if ! tapnode e2e_open.apk; then
+    W3=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
+    for i in 1 2 3 4 5 6; do
+      adb_e shell input swipe $((W3/2)) 700 $((W3/2)) 1900 200; sleep 0.8
+      tapnode e2e_open.apk && break
+    done
+    tapnode e2e_open.apk || { check "[$tag] apk row present" "YES" "NO"; close_extras; return 0; }
+  fi
   sleep 2
   F=$(wait_fg_change)
   case "$F" in *packageinstaller*) check "[$tag] apk tap opens installer" "installer" "installer";;
