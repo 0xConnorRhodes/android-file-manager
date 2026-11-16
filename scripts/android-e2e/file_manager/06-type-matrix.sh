@@ -106,15 +106,14 @@ goto_download() {
   for i in 1 2; do fg | grep -q connor.filemanager || { e2e_launch "$PKG/.MainActivity"; sleep 4; }; break; done
   # already on the Download listing? (exact row match, probe screens echo
   # file names too, so substring checks lie)
-  if [ "$(onscreen_nodelay "e2e_open.apk")" != "YES" ]; then
-    if fm_node_center "Download" >/dev/null 2>&1; then
-      tapnode "Download"; sleep 2
-    else
-      tapnode "INTERNAL MEMORY" || true; sleep 2
-      tapnode "Download" || true; sleep 2
-    fi
-  fi
-  [ "$(onscreen_nodelay "e2e_open.apk")" = "YES" ] || fail "never reached the seeded Download listing"
+  local seen=NO
+  for i in 1 2 3 4 5 6; do
+    [ "$(onscreen_nodelay "e2e_open.apk")" = "YES" ] && { seen=YES; break; }
+    if [ "$(onscreen_nodelay "Download")" = "YES" ]; then tapnode "Download" || true
+    else tapnode "INTERNAL MEMORY" || true; tapnode "Download" || true; fi
+    sleep 2
+  done
+  [ "$seen" = "YES" ] || fail "never reached the seeded Download listing"
   # NOTE: no scroll-reset here, a big downward swipe at the list top IS the
   # pull-to-refresh gesture; rows are found by adaptive scrolling in tap_expect.
 }
