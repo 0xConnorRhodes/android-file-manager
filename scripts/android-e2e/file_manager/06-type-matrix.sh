@@ -46,6 +46,18 @@ dump() {
   sleep 2
   e2e_dump
 }
+
+fm_node_center() { # TARGET, EXACT text/content-desc match, center as "x y".
+  # Exact (not substring): probe screens echo the opened file's name, so a
+  # substring search would "find" the row on a handler's screen and mis-tap.
+  dump | TARGET="$1" python3 -c '
+import os, re, sys
+xml = sys.stdin.read(); target = os.environ["TARGET"]
+for m in re.finditer(r"(?:text|content-desc)=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", xml):
+    if m.group(1) == target:
+        x1,y1,x2,y2 = map(int, m.groups()[1:]); print((x1+x2)//2,(y1+y2)//2); sys.exit(0)
+sys.exit(1)'
+}
 onscreen() { dump | grep -qF "$1" && echo YES || echo NO; }
 tapnode() { # TEXT-OR-CONTENT-DESC, find+tap from one dump (lib matches both attrs)
   for i in $(seq 8); do
