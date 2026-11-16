@@ -75,11 +75,9 @@ goto_download() {
       tapnode Download || true; sleep 2
     fi
   fi
-  # reset scroll so rows near the top (apk) are findable again
-  W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
-  adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1
-  adb_e shell input swipe $((W/2)) 600 $((W/2)) 1800 200; sleep 1.2
   [ "$(onscreen e2e_open)" = "YES" ] || fail "never reached the seeded Download listing"
+  # NOTE: no scroll-reset here, a big downward swipe at the list top IS the
+  # pull-to-refresh gesture; rows are found by adaptive scrolling in tap_expect.
 }
 close_extras() {
   for i in 1 2 3 4 5; do
@@ -169,7 +167,16 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   for attempt in 1 2 3; do
     goto_download
     if ! tapnode "$1"; then
-      for i in 1 2 3 4; do swipe_up; tapnode "$1" && break; done
+      # scroll toward the TOP first (small steps; big top swipes = pull-refresh),
+      # then progressively DOWN until the row is visible
+      W2=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
+      for i in 1 2 3 4 5; do
+        adb_e shell input swipe $((W2/2)) 900 $((W2/2)) 1500 200; sleep 0.8
+        tapnode "$1" && break
+      done
+      for i in 1 2 3 4 5; do
+        swipe_up; tapnode "$1" && break
+      done
       if ! tapnode "$1"; then
         local F; F=$(fg)
         if [ "$F" = "$3" ]; then
