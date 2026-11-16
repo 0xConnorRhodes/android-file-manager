@@ -66,8 +66,9 @@ long_press() { for i in $(seq 8); do
 fg() { adb_e shell dumpsys activity activities 2>/dev/null |
        grep -E 'topResumedActivity|mResumedActivity' |
        sed -E 's/.*u0 ([^\/ ]+).*/\1/' | head -1 | tr -d '\r'; }
-wait_fg_change() { for i in $(seq 10); do local f; f=$(fg)
-  if [ "$f" != "$PKG" ]; then echo "$f"; return 0; fi
+wait_fg_change() { for i in $(seq 12); do local f; f=$(fg)
+  # empty fg = mid-transition; only a real foreground package counts
+  if [ -n "$f" ] && [ "$f" != "$PKG" ]; then echo "$f"; return 0; fi
   sleep 1.5
  done; echo "$PKG"; }
 swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
@@ -172,8 +173,8 @@ resolver_open_expect() { # LABEL EXPECTED_PKG
   local label="$1" pkg="$2" i
   for i in $(seq 10); do
     local f; f=$(fg)
-    if [ "$f" = "$pkg" ]; then check "[$tag] resolver -> $pkg opens" "$pkg" "$f"; return 0; fi
-    if [ "$f" != "android" ]; then break; fi   # resolver gone, something else opened
+    if [ -n "$f" ] && [ "$f" = "$pkg" ]; then check "[$tag] resolver -> $pkg opens" "$pkg" "$f"; return 0; fi
+    if [ -n "$f" ] && [ "$f" != "android" ]; then break; fi   # resolver gone, something else opened
     if [ "$(onscreen "Just once")" = "YES" ] && [ "$(onscreen "Open with $label")" = "YES" ]; then
       tapnode "Just once" || true; sleep 2; continue     # layout B: suggestion open
     fi
