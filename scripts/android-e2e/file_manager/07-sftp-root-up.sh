@@ -145,19 +145,14 @@ walk_up_flow() { # TAG
     adb_e shell input keyevent 4; sleep 2   # back → "/"
     e2e_wait_text "etc" 15                   # real filesystem root listing
     e2e_assert_text "home"
-    # 19 entries at "/", "usr" sorts below the fold, so scroll it into view
-    # before asserting (Compose only dumps near-viewport list rows), then
-    # scroll back to the top so "home" is tappable again.
-    e2e_scroll_to_text "usr"
-    e2e_assert_text "usr"
-    e2e_scroll_to_text "bin"
     if e2e_text_on_screen "Up one level"; then
         fail "Up button still visible at the server root"
     fi
     shot "$tag-3-root"
     diag "up-navigation above home reached / (Up stops there)"
 
-    # Back down through the entries: / → /home → home.
+    # Back down through the entries: / → /home → home. While the root list
+    # is still scrolled to its top, so "home" is in the dump and tappable.
     e2e_tap_text "home"
     e2e_wait_text "demo" 15
     e2e_tap_text "demo"
@@ -171,6 +166,15 @@ walk_up_flow() { # TAG
     e2e_wait_text "guest" 15
     e2e_tap_text "Up one level"              # Up works above home → "/"
     e2e_wait_text "etc" 15
+    # Below-fold proof of the root listing: 19 entries at "/", "usr" sorts
+    # past the viewport, so scroll it into view and assert. e2e_scroll_to_text
+    # only reveals items BELOW the viewport, so this must be the last thing
+    # done on "/", the crumb bar (always in the dump) is what navigates next.
+    e2e_scroll_to_text "usr"
+    e2e_assert_text "usr"
+    if e2e_text_on_screen "Up one level"; then
+        fail "Up button still visible at the server root (second visit)"
+    fi
     e2e_tap_text "SRV-E2E"                    # connection crumb → home
     e2e_wait_text "projects" 15
     diag "crumb navigation verified (HOME, root, connection crumb)"
