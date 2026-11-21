@@ -19,6 +19,10 @@
 # exception, or the only-allowed "no app" sheet), the Open-with list contents,
 # and opening via a NON-default handler where more than one exists.
 # Postures: full matrix in this posture, then unfold (real emu fold/unfold on
+# a fold-profile AVD; wm-size override on the phone AVD). The fold AVD's boot
+# posture is whatever the pooled emulator last had, so the first pass FOLDS
+# explicitly, otherwise "folded" silently runs on the inner display and the
+# dual-pane layout breaks the below-fold scroll assumptions (2026-11-21).
 # a fold-profile AVD, wm-size override on a phone AVD) and run the key rows
 # again with fresh screenshots.
 #
@@ -90,7 +94,11 @@ wait_fg_change() { for i in $(seq 12); do local f; f=$(fg)
   sleep 1.5
  done; echo "$PKG"; }
 swipe_up() { W=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
-             adb_e shell input swipe $((W/2)) 1600 $((W/2)) 700 300; sleep 1.2; }
+             # x at W/4: on the unfolded dual-pane the screen-center swipe
+             # lands in the SECOND pane and scrolls the wrong list (2026-11-21
+             # fold-AVD zip-row failures); the left quarter is always the
+             # active pane's list.
+             adb_e shell input swipe $((W/4)) 1600 $((W/4)) 700 300; sleep 1.2; }
 check() { if [ "$2" = "$3" ]; then say "PASS  $1 [$3]"; PASS=$((PASS+1))
   else say "FAIL  $1 expected[$2] got[$3]"; FAIL=$((FAIL+1)); fi; return 0; }
 shot() { e2e_screenshot "$1"; }
@@ -244,7 +252,7 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
       # then progressively DOWN until the row is visible
       W2=$(adb_e shell wm size | sed -E 's/.*: ([0-9]+)x.*/\1/' | tr -d '\r' | tail -1)
       for i in 1 2 3 4 5; do
-        adb_e shell input swipe $((W2/2)) 900 $((W2/2)) 1500 200; sleep 0.8
+        adb_e shell input swipe $((W2/4)) 900 $((W2/4)) 1500 200; sleep 0.8
         tapnode "$1" && break
       done
       for i in 1 2 3 4 5; do
@@ -390,10 +398,11 @@ tap_expect() { # FILE LABEL PKG, whole-row retries from a fresh listing state
   adb_e shell input keyevent 4; sleep 1.5; goto_download
 }
 
+is_fold_avd() { local n; n=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE '[0-9]{15,}' | sort -u | grep -c . || true); [ "$n" -ge 2 ]; }
+if is_fold_avd; then adb_e emu fold; sleep 3; fi
 matrix_pass "folded"
 
 say "== POSTURE: unfold and repeat the key rows"
-is_fold_avd() { local n; n=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE '[0-9]{15,}' | sort -u | grep -c . || true); [ "$n" -ge 2 ]; }
 if is_fold_avd; then
   adb_e shell cmd device_state print-state >/dev/null 2>&1
   adb_e emu unfold; sleep 4
