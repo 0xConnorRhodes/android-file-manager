@@ -24,6 +24,32 @@ class LocationTest {
     }
 
     @Test
+    fun parentOfWalksAboveHomeAndStopsAtRealRoot() {
+        // Above-home navigation: each step up from a deep absolute path,
+        // terminating at "/" (parent of "/" is "/", Up stops there).
+        assertEquals("/home", Location.parentOf("/home/demo"))
+        assertEquals("/", Location.parentOf("/home"))
+        assertEquals("/", Location.parentOf("/etc"))
+        assertEquals("/etc", Location.parentOf("/etc/hosts"))
+        var p = "/home/demo/projects"
+        val chain = mutableListOf(p)
+        while (true) {
+            val parent = Location.parentOf(p)
+            if (parent == p) break
+            p = parent
+            chain.add(p)
+        }
+        assertEquals(listOf("/home/demo/projects", "/home/demo", "/home", "/"), chain)
+    }
+
+    @Test
+    fun joinPathUnderAbsoluteRoots() {
+        assertEquals("/home/demo/builds", Location.joinPath("/home/demo", "builds"))
+        assertEquals("/etc", Location.joinPath("/", "etc"))
+        assertEquals("/srv/x", Location.joinPath("/srv", "x"))
+    }
+
+    @Test
     fun nameOfExtractsLastSegment() {
         assertEquals("b", Location.nameOf("/a/b"))
         assertEquals("b", Location.nameOf("a/b"))

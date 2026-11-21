@@ -111,7 +111,10 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
     val crumbs = buildList {
         add(connName to "")
         val path = panel.location.path.trim('/')
-        var acc = ""
+        // Absolute locations build crumb targets from "/" so taps navigate
+        // to real absolute paths (SFTP parents above home); legacy
+        // home-relative paths keep joining from "".
+        var acc = if (panel.location.path.startsWith("/")) "/" else ""
         if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
             for (seg in path.split('/').filter { it.isNotEmpty() }) {
                 acc = Location.joinPath(acc, seg)
@@ -157,8 +160,10 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                     }
                 }
             }
-            // Pinned up-one-level button; hidden at a connection root, where
-            // the back gesture already does nothing.
+            // Pinned up-one-level button. Hidden at "/" (the real server
+            // root) and at legacy-blank home locations, where the back
+            // gesture already does nothing; above home it keeps walking
+            // the home's parents up to "/".
             if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
                 VerticalDivider(Modifier.height(24.dp), color = MaterialTheme.colorScheme.outline)
                 IconButton(onClick = { vm.up(index) }, modifier = Modifier.size(40.dp)) {

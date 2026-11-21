@@ -67,15 +67,40 @@ class ServingSFTPHandle(paramiko.SFTPHandle):
 class ServingSFTPInterface(paramiko.SFTPServerInterface):
     """Serves a real directory. The default SFTPServerInterface answers
     OP_UNSUPPORTED to everything, which made every SFTP listing (and so
-    scenarios 01/02's remote legs) fail right after a successful auth."""
+    scenarios 01/02's remote legs) fail right after a successful auth.
+
+    Path model: OS-ABSOLUTE paths pass through (normpath'd), relative paths
+    land in ROOT. This mirrors a plain OpenSSH SFTP server: the user's home
+    is the start folder, but "/" is the real filesystem root, so the app's
+    up-navigation above home (07-sftp-root-up) has real parents to walk and
+    a root listing to render. Before 2026-11-20 every absolute path was
+    chroot-joined under ROOT, which made "/" indistinguishable from home
+    and broke the app's absolute-path model.
+
+    REALPATH dispatch: paramiko 5.x calls canonicalize(); older versions
+    called realpath(). Both resolve the same way. Realpath is what sshj's
+    SFTPClient.realpath(".") uses to canonicalize the app's home folder.
+    """
 
     ROOT = os.path.expanduser("~")  # the fixture user's home, like the docstring says
 
-    def _realpath(self, path):
-        rel = os.path.normpath((path or "/").lstrip("/"))
-        if rel in (".", ""):
+    def _resolve(self, path):
+        p = path or "/"
+        if p.startswith("/"):
+            return os.path.normpath(p)
+        if p in ("", "."):
             return self.ROOT
-        return os.path.join(self.ROOT, rel)
+        return os.path.join(self.ROOT, p)
+
+    # paramiko 5.x name; older versions used realpath().
+    def canonicalize(self, path):
+        return self._resolve(path)
+
+    def realpath(self, path):
+        return self._resolve(path)
+
+    def _realpath(self, path):
+        return self._resolve(path)
 
     def list_folder(self, path):
         path = self._realpath(path)

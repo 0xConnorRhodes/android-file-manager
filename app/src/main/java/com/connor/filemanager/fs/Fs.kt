@@ -8,7 +8,10 @@ data class Location(val connId: String, val path: String) {
     companion object {
         const val LOCAL_ID = "local"
 
-        /** Empty [base] means "current root" (the SFTP home dir); joins relative. */
+        /** Joins [name] under [base]. Absolute [base]s ("/srv", "/") stay
+         *  absolute (SFTP paths above and below the connection's home); an
+         *  empty base is the legacy home-relative encoding for the SFTP home
+         *  and joins relative. */
         fun joinPath(base: String, name: String): String = when {
             base.isEmpty() -> name
             base.endsWith("/") -> base + name
@@ -77,6 +80,11 @@ interface Fs {
     suspend fun freeSpace(): Long?
 
     suspend fun totalSpace(): Long?
+
+    /** The folder this filesystem opens in: the storage root ("/") for
+     *  local, the server's absolute home path for SFTP, canonicalized so
+     *  navigation can walk above the home folder up to "/". */
+    suspend fun startFolder(): String = "/"
 }
 
 /** What to sort a folder's entries by. */

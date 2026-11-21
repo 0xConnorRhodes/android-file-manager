@@ -21,7 +21,13 @@ import java.security.MessageDigest
 
 /** A remote filesystem over SFTP (sshj). One SSH connection per [StoredConnection],
  *  reconnected lazily when it drops. Host keys are trust-on-first-use: the first
- *  fingerprint is remembered on the connection record by the caller. */
+ *  fingerprint is remembered on the connection record by the caller.
+ *
+ *  Paths are ABSOLUTE server paths: the connection's home folder is resolved
+ *  with REALPATH (sshj: canonicalize) once per connection ([startFolder],
+ *  [abs]) so navigation can walk above the home up to the server's real root
+ *  "/". Blank paths are the legacy encoding for the home folder and still
+ *  translate. */
 class SftpFs(
     private val conn: StoredConnection,
     private val onHostKeyLearned: (String) -> Unit = {},
@@ -32,6 +38,14 @@ class SftpFs(
     private val mutex = Mutex()
     private var client: SSHClient? = null
     private var sftp: SFTPClient? = null
+
+    /** Canonical absolute home path; set on every (re)connect. */
+    private var homeAbs: String? = null
+
+    /** [SftpPaths.toAbsolute] against this connection's resolved home. Only
+     *  meaningful after the first connect, which every Fs op goes through. */
+    private fun abs(path: String): String =
+        SftpPaths.toAbsolute(path, homeAbs ?: "/")
 
     private fun md5Fingerprint(key: java.security.PublicKey): String {
         val digest = MessageDigest.getInstance("MD5").digest(key.encoded)
@@ -67,7 +81,18 @@ class SftpFs(
             AuthType.KEY -> ssh.authPublickey(conn.user, keyProvider(conn.secret))
         }
         client = ssh
-        return ssh.newSFTPClient().also { sftp = it }
+        val s = ssh.newSFTPClient()
+        // Canonicalize the home ONCE per connection so navigation can walk
+        // above it ("" and saved blank locations translate here; "/" never
+        // does, it is the real server root). A server that refuses realpath
+        // degrades to "/"-as-home, i.e. the old behavior.
+        homeAbs = try {
+            val real = s.canonicalize(".")
+            if (real != null && real.startsWith("/")) real else "/"
+        } catch (_: Exception) {
+            "/"
+        }
+        return s.also { sftp = it }
     }
 
     private suspend fun sftp(): SFTPClient = mutex.withLock {
@@ -108,16 +133,19 @@ class SftpFs(
         client = null
     }
 
+    override suspend fun startFolder(): String = withSftp { _ ->
+        // withSftp connects first; connect() canonicalized the home.
+        homeAbs ?: "/"
+    }
+
     override suspend fun list(path: String): List<FsEntry> = withSftp { s ->
-        val rootish = path.isBlank() || path == "/"
-        val p = if (rootish) "." else path
-        val base = if (rootish) "" else path
+        val p = abs(path)
         s.ls(p)
             .filter { it.name != "." && it.name != ".." }
             .map { child ->
                 FsEntry(
                     name = child.name,
-                    path = Location.joinPath(base, child.name),
+                    path = Location.joinPath(p, child.name),
                     dir = child.isDirectory,
                     size = child.attributes.size,
                     mtimeMs = child.attributes.mtime * 1000L,
@@ -130,7 +158,7 @@ class SftpFs(
     }
 
     override suspend fun mkdir(parent: String, name: String) = withSftp { s ->
-        val p = if (parent.isBlank() || parent == "/") name else Location.joinPath(parent, name)
+        val p = Location.joinPath(abs(parent), name)
         try {
             s.mkdir(p)
         } catch (e: Exception) {
@@ -141,48 +169,50 @@ class SftpFs(
     }
 
     override suspend fun createFile(parent: String, name: String) = withSftp { s ->
-        val p = if (parent.isBlank() || parent == "/") name else Location.joinPath(parent, name)
+        val p = Location.joinPath(abs(parent), name)
         s.open(p, setOf(net.schmizz.sshj.sftp.OpenMode.CREAT,
             net.schmizz.sshj.sftp.OpenMode.WRITE)).close()
     }
 
     override suspend fun delete(entry: FsEntry) = withSftp { s ->
-        if (entry.dir) deleteTree(s, entry.path) else s.rm(entry.path)
+        val p = abs(entry.path)
+        if (entry.dir) deleteTree(s, p) else s.rm(p)
     }
 
     private fun deleteTree(s: SFTPClient, path: String) {
-        val p = if (path.isBlank() || path == "/") "." else path
-        for (child in s.ls(p)) {
+        for (child in s.ls(path)) {
             if (child.name == "." || child.name == "..") continue
             val childPath = Location.joinPath(path, child.name)
             if (child.isDirectory) deleteTree(s, childPath) else s.rm(childPath)
         }
-        s.rmdir(p)
+        s.rmdir(path)
     }
 
     override suspend fun rename(entry: FsEntry, newName: String) = withSftp { s ->
-        val parent = Location.parentOf(entry.path)
-        val to = if (parent.isBlank() || parent == "/") newName else Location.joinPath(parent, newName)
-        s.rename(entry.path, to)
+        val from = abs(entry.path)
+        // parentOf("/x") is "/" and joinPath("/", n) is "/n", correct at the
+        // server root; no bare-name special case (that was home-relative).
+        val to = Location.joinPath(Location.parentOf(from), newName)
+        s.rename(from, to)
     }
 
     override suspend fun renameTo(entry: FsEntry, destPath: String) = withSftp { s ->
-        s.rename(entry.path, destPath)
+        s.rename(abs(entry.path), abs(destPath))
     }
 
     override suspend fun openRead(entry: FsEntry): InputStream = withSftp { s ->
-        s.open(entry.path).RemoteFileInputStream()
+        s.open(abs(entry.path)).RemoteFileInputStream()
     }
 
     override suspend fun openWrite(dir: String, name: String): OutputStream = withSftp { s ->
-        val p = if (dir.isBlank() || dir == "/") name else Location.joinPath(dir, name)
+        val p = Location.joinPath(abs(dir), name)
         s.open(p, setOf(net.schmizz.sshj.sftp.OpenMode.CREAT,
             net.schmizz.sshj.sftp.OpenMode.WRITE,
             net.schmizz.sshj.sftp.OpenMode.TRUNC)).RemoteFileOutputStream(0, 64 * 1024)
     }
 
     override suspend fun exists(path: String, name: String): Boolean = withSftp { s ->
-        val p = if (path.isBlank() || path == "/") name else Location.joinPath(path, name)
+        val p = Location.joinPath(abs(path), name)
         s.statExistence(p) != null
     }
 
@@ -191,4 +221,18 @@ class SftpFs(
     override suspend fun totalSpace(): Long? = null
 
     fun disconnect() = closeQuietly()
+}
+
+/** Pure path rules for SFTP locations, kept out of [SftpFs] so they are
+ *  unit-testable without an SSH server. App-side paths are absolute server
+ *  paths ("/", "/home/u", "/etc/hosts"); "" is the legacy encoding for the
+ *  connection's home folder (saved panel locations from before locations
+ *  were absolute). */
+internal object SftpPaths {
+    fun toAbsolute(path: String, home: String): String =
+        if (path.isBlank()) home else path
+
+    /** Join [name] under directory [dir], translating blank to [home]. */
+    fun join(dir: String, name: String, home: String): String =
+        Location.joinPath(toAbsolute(dir, home), name)
 }

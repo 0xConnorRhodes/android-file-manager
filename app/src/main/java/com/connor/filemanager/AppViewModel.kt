@@ -111,11 +111,17 @@ class AppViewModel(
         viewModelScope.launch {
             // Restore each pane's last folder across app restarts. Locations
             // pointing at since-deleted connections fall back to local root.
+            // Legacy blank SFTP paths (saved before locations were absolute)
+            // canonicalize to the connection's home so Up works above it.
             val saved = runCatching { panelLocations.load() }.getOrDefault(emptyList())
             val connIds = connections.current().map { it.id }.toSet()
             val sort = runCatching { sortPrefs.load() }.getOrDefault(SortOptions())
+            val restored = restoredLocations(saved, connIds).map { loc ->
+                if (loc.connId == Location.LOCAL_ID || loc.path.isNotEmpty()) loc
+                else runCatching { startLocation(loc.connId) }.getOrDefault(loc)
+            }
             _ui.value = _ui.value.copy(
-                panels = restoredLocations(saved, connIds).map { PanelState(it) },
+                panels = restored.map { PanelState(it) },
                 sort = sort,
             )
             refresh(0)
@@ -135,6 +141,22 @@ class AppViewModel(
     }
 
     // ---- panel navigation ----
+
+    /** Absolute location to open a connection at. SFTP opens in the server's
+     *  home, canonicalized to an absolute path once per connection so Up and
+     *  the breadcrumbs can walk above the home up to "/"; local stays at the
+     *  storage root. Falls back to the legacy blank home path when the home
+     *  can't be resolved, SftpFs still translates blank, so the panel shows
+     *  the list error exactly as before. */
+    private suspend fun startLocation(connId: String): Location = when (connId) {
+        Location.LOCAL_ID -> Location(connId, "/")
+        else -> try {
+            registry.ensureRegistered(connId)
+            Location(connId, registry.get(connId).startFolder())
+        } catch (e: Exception) {
+            Location(connId, "")
+        }
+    }
 
     /**
      * Reload a panel's folder. [showLoading] swaps the list for a spinner
@@ -421,7 +443,7 @@ class AppViewModel(
             )
             val panel = _ui.value.activePanel
             _ui.value = _ui.value.copy(wizardOpen = false)
-            navigate(panel, Location(conn.id, ""))
+            navigate(panel, startLocation(conn.id))
             snackbar("Connected to ${conn.name}")
         }
     }
@@ -444,7 +466,7 @@ class AppViewModel(
     fun openConnection(conn: StoredConnection) {
         val panel = _ui.value.activePanel
         _ui.value = _ui.value.copy(drawerOpen = false)
-        navigate(panel, Location(conn.id, ""))
+        viewModelScope.launch { navigate(panel, startLocation(conn.id)) }
     }
 
     fun openLocal() {

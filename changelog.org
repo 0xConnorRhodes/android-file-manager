@@ -1,3 +1,48 @@
+* v18: SFTP up-navigation above home to the server's real root
+<2026-11-20 Fri>
+
+SFTP connections used to open in a home-relative path model where the
+blank location path WAS the root: Up stopped at the home folder, "/" was
+just an alias for home, and there was no way to browse the rest of the
+server. Locations are now ABSOLUTE server paths: the home is canonicalized
+once per connection (sshj SFTPClient.canonicalize(".") at connect), so Up
+(breadcrumb button and back gesture) walks the home's parents up to "/",
+breadcrumbs above home show the real absolute segments and tap through to
+them, and "/" lists the server's filesystem root. At "/" Up stops (button
+hidden, back exits). Inside home nothing changes for saved connections,
+the drawer, or local storage: blank paths still translate to the home at
+the SftpFs boundary, and legacy blank locations saved by older builds
+canonicalize back to the home on restore.
+
+Mechanics: SftpFs translates blank → home once (SftpPaths, unit-tested) and
+every op (list/mkdir/createFile/delete/rename/renameTo/openRead/openWrite/
+exists) runs on absolute paths, the old "/"-means-home special cases are
+gone (they also made rename/mkdir at a real root produce bare names).
+Breadcrumbs build crumb targets from "/" when the location is absolute
+(previously they joined from "", so tapping any crumb sent a RELATIVE path
+— harmless in the old home-relative model, broken above it). Connections
+open at Fs.startFolder() (local stays "/").
+
+Fixture: assets/sftp_server.py now serves OS-absolute paths (absolute
+paths normpath through unchanged, relative paths still land in the home)
+instead of chroot-joining everything under the home, that made "/"
+indistinguishable from home.
+paramiko 5.x dispatches REALPATH to canonicalize(); the fixture implements
+both spellings. openssh-sftp verified: realpath → /home/demo, ls / → the
+real root.
+
+New e2e scenario 07-sftp-root-up: wizard-connect, BACK up from home through
+/home to "/" (root listing asserted, Up button asserted GONE at "/"), down
+through entries into home, crumb navigation (HOME crumb, Up above home,
+connection crumb), status-bar contrast on every screenshot, folded +
+unfolded postures with fold cycles on the fold AVD and a wm-size unfolded
+pass on the phone AVD; the second pass rides DataStore restore of the
+saved (legacy-blank) location, which exercises the restore canonicalization
+branch. lib.sh gained e2e_is_fold_avd / e2e_set_posture / e2e_shot_active_display
+(promoted from 05-open-external per the promote-primitives rule). Unit
+tests 74 green (LocationTest above-home walk, SftpPathsTest translation +
+root termination).
+
 * v17: FIX, tap did nothing on real devices (package visibility)
 <2026-11-16 Sun>
 
