@@ -43,6 +43,14 @@ branch. lib.sh gained e2e_is_fold_avd / e2e_set_posture / e2e_shot_active_displa
 tests 74 green (LocationTest above-home walk, SftpPathsTest translation +
 root termination).
 
+06-type-matrix got two posture fixes found by these runs: the pooled fold
+AVD boots in whatever posture it last had, so the "folded" pass now folds
+explicitly first (it silently ran on the inner display, where the
+dual-pane layout puts the second panel at screen center, the below-fold
+scroll swipes then scrolled the wrong pane and the zip row was never
+reachable); and its scroll swipes aim at W/4 (active pane) instead of
+W/2 (screen center).
+
 * v17: FIX, tap did nothing on real devices (package visibility)
 <2026-11-16 Sun>
 
