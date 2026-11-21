@@ -51,15 +51,20 @@ import com.connor.filemanager.play.isAudioFileName
 import com.connor.filemanager.stageForOpen
 import kotlinx.coroutines.launch
 
-/** One file panel: breadcrumbs + list (or loading/error/empty states). */
+/** One file panel: breadcrumbs + list (or loading/error/empty states).
+ *  [showFocusedBar] turns on the filled active-pane bar (Option A), used
+ *  only in the two-pane layout, where the inactive pane exists to contrast
+ *  with; the pager's visible pane is always the active one, so its bar
+ *  stays surfaceVariant. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PanelView(vm: AppViewModel, index: Int, modifier: Modifier, focused: Boolean) {
+fun PanelView(vm: AppViewModel, index: Int, modifier: Modifier, focused: Boolean,
+              showFocusedBar: Boolean = false) {
     val ui by vm.ui.collectAsState()
     val panel = ui.panels[index]
 
     Column(modifier) {
-        Breadcrumbs(vm, index, panel, focused)
+        Breadcrumbs(vm, index, panel, focused, showFocusedBar)
         PullToRefreshBox(
             isRefreshing = panel.refreshing,
             // minIndicatorMs guarantees the refreshing-true state survives one
@@ -106,7 +111,13 @@ fun PanelView(vm: AppViewModel, index: Int, modifier: Modifier, focused: Boolean
 }
 
 @Composable
-private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused: Boolean) {
+private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused: Boolean,
+                        fillBar: Boolean) {
+    // Option A (Connor's pick): in the two-pane layout the ACTIVE pane's bar
+    // fills with primaryContainer and its content draws in onPrimaryContainer
+    // tones; the inactive pane keeps surfaceVariant. The current crumb reads
+    // by weight + tone there, the old primary tone would clash on the fill.
+    val filled = focused && fillBar
     val connName = vm.connectionName(panel.location.connId)
     val crumbs = buildList {
         add(connName to "")
@@ -126,7 +137,10 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
     LaunchedEffect(crumbs.size) {
         if (crumbs.isNotEmpty()) listState.scrollToItem(crumbs.size - 1)
     }
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        color = if (filled) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.lazy.LazyRow(
                 state = listState,
@@ -143,9 +157,19 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                             Text(
                                 crumb.first.uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isCurrent || focused) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = when {
+                                    // On the filled bar, weight separates the
+                                    // current crumb instead of pane focus.
+                                    filled -> if (isCurrent) FontWeight.Bold else FontWeight.Normal
+                                    isCurrent || focused -> FontWeight.Bold
+                                    else -> FontWeight.Normal
+                                },
+                                color = when {
+                                    filled && isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    filled -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                                    isCurrent -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -153,7 +177,8 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                         if (crumb != crumbs.last()) {
                             Icon(
                                 Icons.Filled.ChevronRight, null,
-                                tint = MaterialTheme.colorScheme.outline,
+                                tint = if (filled) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                                else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -165,11 +190,16 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
             // gesture already does nothing; above home it keeps walking
             // the home's parents up to "/".
             if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
-                VerticalDivider(Modifier.height(24.dp), color = MaterialTheme.colorScheme.outline)
+                VerticalDivider(
+                    Modifier.height(24.dp),
+                    color = if (filled) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)
+                    else MaterialTheme.colorScheme.outline,
+                )
                 IconButton(onClick = { vm.up(index) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Filled.ArrowUpward, "Up one level",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (filled) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
                 }

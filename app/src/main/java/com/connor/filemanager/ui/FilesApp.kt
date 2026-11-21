@@ -222,9 +222,12 @@ fun FilesApp(vm: AppViewModel) {
             val wide = maxWidth >= WIDE_BREAKPOINT
             if (wide) {
                 Row {
-                    PanelView(vm, 0, Modifier.weight(1f), focused = active == 0)
+                    // Two-pane: the active pane's breadcrumb bar fills
+                    // (Option A indicator); the pager below never passes
+                    // showFocusedBar, so the folded bar is unchanged.
+                    PanelView(vm, 0, Modifier.weight(1f), focused = active == 0, showFocusedBar = true)
                     VerticalDivider()
-                    PanelView(vm, 1, Modifier.weight(1f), focused = active == 1)
+                    PanelView(vm, 1, Modifier.weight(1f), focused = active == 1, showFocusedBar = true)
                 }
             } else {
                 val pagerState = rememberPagerState(initialPage = 0) { 2 }

@@ -35,9 +35,81 @@ type_into_field_at() { # X Y TEXT, focus field, clear, type, dismiss IME
     adb_e shell input keyevent 4; sleep 0.5
 }
 
+# BACK with retries: a bare keyevent died silently once under set -e on a
+# transient adb nonzero (host load, 2026-11-21), one failed shell must not
+# kill an otherwise-green scenario.
+back_key() {
+    local i
+    for i in 1 2 3; do
+        if adb_e shell input keyevent 4 >/dev/null 2>&1; then return 0; fi
+        sleep 2
+    done
+    fail "BACK keyevent failed 3x"
+}
+
 shot() { # NAME, screenshot the active display + status-bar contrast assert
     e2e_shot_active_display "$1"
     e2e_assert_status_bar_legible "$E2E_OUT/$1.png" "$1"
+}
+
+# Pane-indicator pixel checks (Option A): the ACTIVE pane's breadcrumb bar
+# fills with primaryContainer (blue-tinted: B clearly exceeds R in the light
+# theme), the inactive bar stays neutral surfaceVariant gray. Crumb buttons
+# are dump-located; the sample point sits inside the button's padding so the
+# pixel is pure bar color, never a glyph.
+bar_rgb_at_crumb() { # PNG CRUMB, prints "R G B"
+    # Sample 8px ABOVE the crumb's top edge, on its center x: the dump may
+    # locate the padded TextButton or the inner Text node (both observed),
+    # and in the latter case x1+6 lands inside a glyph, but the bar Surface
+    # spans well past the text vertically, so by1-8 is blank bar color in
+    # both shapes. (x1+6 sampling passed 3 runs by glyph-shape luck, then
+    # bit: 2026-11-21.)
+    read -r bx1 by1 bx2 by2 <<< "$(e2e_node_bounds "$2")"
+    e2e_pixel_rgb "$1" $(((bx1 + bx2) / 2)) $((by1 - 8))
+}
+
+assert_bar_neutral() { # PNG CRUMB, bar must be unchanged surfaceVariant
+    local png="$1" crumb="$2" rgb r g b d1 d2
+    rgb=$(bar_rgb_at_crumb "$png" "$crumb")
+    read -r r g b <<< "$rgb"
+    d1=$((r - g)); [ $d1 -lt 0 ] && d1=$((-d1))
+    d2=$((g - b)); [ $d2 -lt 0 ] && d2=$((-d2))
+    { [ "$d1" -le 6 ] && [ "$d2" -le 6 ]; } \
+        || fail "bar must stay neutral in single-pane/folded (rgb $rgb): $png"
+}
+
+assert_pane_fills() { # PNG ACTIVE_CRUMB INACTIVE_CRUMB
+    local png="$1" ac="$2" ic="$3" rgb r g b d1 d2
+    rgb=$(bar_rgb_at_crumb "$png" "$ac")
+    read -r r g b <<< "$rgb"
+    [ $((b - r)) -ge 10 ] || fail "active pane bar not filled (rgb $rgb): $png"
+    rgb=$(bar_rgb_at_crumb "$png" "$ic")
+    read -r r g b <<< "$rgb"
+    d1=$((r - g)); [ $d1 -lt 0 ] && d1=$((-d1))
+    d2=$((g - b)); [ $d2 -lt 0 ] && d2=$((-d2))
+    { [ "$d1" -le 6 ] && [ "$d2" -le 6 ]; } \
+        || fail "inactive pane bar must stay surfaceVariant (rgb $rgb): $png"
+}
+
+# Dual-pane fill-follows-focus walk: left pane (SFTP) starts active; tap a
+# right-pane row and the fill must move right; tap a left-pane row and it
+# must move back. Only valid in an UNFOLDED (dual-pane) posture with the
+# left pane on srv-e2e and the right pane on local root.
+pane_fill_flow() { # TAG
+    local tag="$1"
+    e2e_assert_text "SRV-E2E"
+    e2e_assert_text "INTERNAL MEMORY"
+    shot "$tag-pane-a-left-active"
+    assert_pane_fills "$E2E_OUT/$tag-pane-a-left-active.png" "SRV-E2E" "INTERNAL MEMORY"
+    e2e_tap_text "Download"                     # right-pane row → active moves right
+    sleep 2
+    shot "$tag-pane-b-right-active"
+    assert_pane_fills "$E2E_OUT/$tag-pane-b-right-active.png" "INTERNAL MEMORY" "SRV-E2E"
+    e2e_tap_text "builds"                        # left-pane row → active moves back
+    sleep 2
+    shot "$tag-pane-c-left-again"
+    assert_pane_fills "$E2E_OUT/$tag-pane-c-left-again.png" "SRV-E2E" "INTERNAL MEMORY"
+    diag "pane indicator: fill follows the active pane both ways"
 }
 
 # EditText centers in ONE dump, top-to-bottom order.
@@ -138,11 +210,11 @@ walk_up_flow() { # TAG
     e2e_assert_text "Up one level"
     shot "$tag-1-home"
 
-    adb_e shell input keyevent 4; sleep 2   # back → /home
+    back_key
     e2e_wait_text "demo" 15
     shot "$tag-2-home-parent"
 
-    adb_e shell input keyevent 4; sleep 2   # back → "/"
+    back_key
     e2e_wait_text "etc" 15                   # real filesystem root listing
     e2e_assert_text "home"
     if e2e_text_on_screen "Up one level"; then
@@ -191,11 +263,29 @@ adb_e shell wm density reset >/dev/null 2>&1 || true
 
 ensure_sftp_fixture
 
+# Display override with verification: a bare `wm size` once failed silently
+# under set -e (transient adb nonzero, 2026-11-21 phone run) and the
+# scenario died with no message. Retry, then READ BACK the override.
+set_display_override() { # WxH DENSITY
+    local want="$1" dens="$2" i
+    for i in 1 2 3; do
+        if adb_e shell wm size "$want" >/dev/null 2>&1 \
+            && adb_e shell wm density "$dens" >/dev/null 2>&1 \
+            && adb_e shell wm size 2>/dev/null | grep -q "Override size: $want"; then
+            return 0
+        fi
+        sleep 2
+    done
+    fail "display override $want/$dens did not take effect"
+}
+
 if e2e_is_fold_avd; then
     diag "fold AVD: folded pass"
     e2e_set_posture CLOSED
     connect_fixture
     walk_up_flow "07-folded"
+    # Folded single-pane: the bar must be unchanged (no indicator in the pager).
+    assert_bar_neutral "$E2E_OUT/07-folded-4-back-in-home.png" "SRV-E2E"
 
     diag "fold AVD: unfold cycles, then unfolded pass"
     e2e_set_posture CLOSED
@@ -207,22 +297,40 @@ if e2e_is_fold_avd; then
     # DataStore restore must land back on the saved absolute home.
     e2e_wait_text "projects" 30
     walk_up_flow "07-unfolded"
+    pane_fill_flow "07-unfolded"
     e2e_set_posture CLOSED
 else
     diag "phone AVD: portrait pass"
     connect_fixture
     walk_up_flow "07-portrait"
+    # Single-pane pager: bar unchanged (no indicator when there is no
+    # inactive pane to contrast with).
+    assert_bar_neutral "$E2E_OUT/07-portrait-4-back-in-home.png" "SRV-E2E"
 
     diag "phone AVD: wm-size unfolded pass"
-    adb_e shell wm size 2076x2152
-    adb_e shell wm density 480
+    set_display_override 2076x2152 480
     sleep 2
     adb_e shell am force-stop "$PKG"; sleep 1
     e2e_launch "$PKG/.MainActivity"
     e2e_wait_text "projects" 30
     walk_up_flow "07-unfolded"
-    adb_e shell wm size reset
-    adb_e shell wm density reset
+    # 2076px at 480dpi is 692dp, still under the 700dp two-pane breakpoint,
+    # so this posture is single-pane: the bar must stay neutral.
+    assert_bar_neutral "$E2E_OUT/07-unfolded-4-back-in-home.png" "SRV-E2E"
+
+    diag "phone AVD: wm-size dual-pane pass (390dpi = 851dp, over the breakpoint)"
+    # The real unfolded inner display is 2076x2152 @390dpi; reproducing that
+    # density makes the fake posture render the actual dual-pane layout so
+    # the Option A indicator is exercised on the phone AVD too.
+    set_display_override 2076x2152 390
+    sleep 2
+    adb_e shell am force-stop "$PKG"; sleep 1
+    e2e_launch "$PKG/.MainActivity"
+    e2e_wait_text "projects" 30
+    pane_fill_flow "07-dualpane"
+    adb_e shell wm size reset || true
+    adb_e shell wm density reset || true
+    adb_e shell wm size 2>/dev/null | grep -q "Override size" && fail "wm-size override survived reset" || true
 fi
 
 diag "ALL PASS"

@@ -1,3 +1,41 @@
+* v19: active-pane indicator (Option A) in the two-pane layout
+<2026-11-21 Sat>
+
+Unfolded, both panes showed identical breadcrumb bars and the only
+active-pane hint was crumb bolding, which Connor couldn't see. His pick
+from the mockups (Option A, filled bar): the ACTIVE pane's breadcrumb bar
+fills with primaryContainer and its labels, chevrons, divider, and
+up-arrow draw in onPrimaryContainer tones; the inactive pane keeps
+surfaceVariant exactly as before. The fill follows the active pane, tap
+a row in the other pane and the bar fills move. On the filled bar the
+current crumb reads by weight + tone (bold onPrimaryContainer vs
+dimmed 72% non-current) instead of the primary color, which clashed on
+the container fill.
+
+Scoped to the two-pane layout: PanelView gains showFocusedBar, passed
+only from FilesApp's wide branch; the pager's visible pane is always the
+active one, so the folded single-pane bar (portrait, folded cover, and
+the 480dpi near-square posture, which is 692dp, under the 700dp
+breakpoint) renders unchanged. Bar height, layout, and everything else
+unchanged.
+
+Verification: 07-sftp-root-up grew pane-fill checks, dual-pane shots
+with the left pane active and the right pane active plus a fill-moves
+back tap, each pixel-asserted (active bar blue-tinted primaryContainer,
+inactive bar neutral surfaceVariant; sampled 8px above the crumb text
+band via a new e2e_pixel_rgb primitive in lib.sh) and eyeballed; folded
+and portrait passes assert the bar stays neutral. Full file manager e2e
+suite green on the phone and fold AVDs in all postures with the
+status-bar contrast assertions; unit tests 74 green.
+
+En route: the phone AVD's wm-size "unfolded" posture at 480dpi is 692dp
+and renders single-pane, a new 390dpi leg (2076x2152 @390 = 851dp,
+matching the real inner display) exercises the actual dual-pane layout
+on the phone AVD too. Scenario robustness: verified display override
+(one silent set -e death on a transient adb nonzero), retrying BACK
+keyevent, and the pane-fill sampler originally sampled inside crumb
+glyphs (passed 3 runs by glyph-shape luck), moved above the text band.
+
 * v18: SFTP up-navigation above home to the server's real root
 <2026-11-20 Fri>
 
