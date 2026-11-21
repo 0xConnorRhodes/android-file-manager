@@ -146,9 +146,11 @@ walk_up_flow() { # TAG
     e2e_wait_text "etc" 15                   # real filesystem root listing
     e2e_assert_text "home"
     # 19 entries at "/", "usr" sorts below the fold, so scroll it into view
-    # before asserting (Compose only dumps near-viewport list rows).
+    # before asserting (Compose only dumps near-viewport list rows), then
+    # scroll back to the top so "home" is tappable again.
     e2e_scroll_to_text "usr"
     e2e_assert_text "usr"
+    e2e_scroll_to_text "bin"
     if e2e_text_on_screen "Up one level"; then
         fail "Up button still visible at the server root"
     fi
