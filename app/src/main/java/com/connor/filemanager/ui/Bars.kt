@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,13 +37,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.connor.filemanager.AppViewModel
 import com.connor.filemanager.Clipboard
 import com.connor.filemanager.fs.SortField
 import com.connor.filemanager.fs.SortOptions
 
-/** Main toolbar: title + "13 folders, 1 file" subtitle. */
+/** Main toolbar: title + "13 folders, 1 file" subtitle.
+ *  [onPaneTap] (two-pane only) makes the bar's non-button background focus
+ *  the pane on the tapped half: left half → pane 0, right half → pane 1.
+ *  The title belongs to its half's zone; the real controls (menu, refresh,
+ *  overflow) are children and consume their taps first. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FilesTopBar(
@@ -56,9 +62,19 @@ fun FilesTopBar(
     onNewFolder: () -> Unit,
     onNewFile: () -> Unit,
     onNewConnection: () -> Unit,
+    onPaneTap: ((Int) -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
+        modifier = if (onPaneTap != null) {
+            Modifier.pointerInput(onPaneTap) {
+                detectTapGestures { offset ->
+                    onPaneTap(if (offset.x < size.width / 2f) 0 else 1)
+                }
+            }
+        } else {
+            Modifier
+        },
         navigationIcon = {
             IconButton(onClick = onMenu) { Icon(Icons.Filled.Menu, "Open drawer") }
         },

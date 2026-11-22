@@ -47,6 +47,20 @@ back_key() {
     fail "BACK keyevent failed 3x"
 }
 
+# Critical state-transition taps: wraps e2e_tap_text's own 5 dump+tap
+# attempts in 3 outer rounds, under host load uiautomator dumps can fail
+# repeatedly (2026-11-22, concurrent e2e runs) and one bare call kills the
+# scenario. Safe to retry: a tap only fires after the node was FOUND in a
+# fresh dump, so an already-changed screen won't re-tap.
+tap_retry() { # TEXT
+    local i
+    for i in 1 2 3; do
+        if e2e_tap_text "$1"; then return 0; fi
+        sleep 2
+    done
+    fail "could not find+tap: $1"
+}
+
 shot() { # NAME, screenshot the active display + status-bar contrast assert
     e2e_shot_active_display "$1"
     e2e_assert_status_bar_legible "$E2E_OUT/$1.png" "$1"
@@ -101,11 +115,11 @@ pane_fill_flow() { # TAG
     e2e_assert_text "INTERNAL MEMORY"
     shot "$tag-pane-a-left-active"
     assert_pane_fills "$E2E_OUT/$tag-pane-a-left-active.png" "SRV-E2E" "INTERNAL MEMORY"
-    e2e_tap_text "Download"                     # right-pane row → active moves right
+    tap_retry "Download"                     # right-pane row → active moves right
     sleep 2
     shot "$tag-pane-b-right-active"
     assert_pane_fills "$E2E_OUT/$tag-pane-b-right-active.png" "INTERNAL MEMORY" "SRV-E2E"
-    e2e_tap_text "builds"                        # left-pane row → active moves back
+    tap_retry "projects"                        # left-pane row → active moves back
     sleep 2
     shot "$tag-pane-c-left-again"
     assert_pane_fills "$E2E_OUT/$tag-pane-c-left-again.png" "SRV-E2E" "INTERNAL MEMORY"
@@ -225,18 +239,18 @@ walk_up_flow() { # TAG
 
     # Back down through the entries: / → /home → home. While the root list
     # is still scrolled to its top, so "home" is in the dump and tappable.
-    e2e_tap_text "home"
+    tap_retry "home"
     e2e_wait_text "demo" 15
-    e2e_tap_text "demo"
+    tap_retry "demo"
     e2e_wait_text "projects" 15
     e2e_assert_text "DEMO"
     shot "$tag-4-back-in-home"
     diag "navigated back down into home via entries"
 
     # Crumb navigation above and below home.
-    e2e_tap_text "HOME"                      # crumb at home → /home
+    tap_retry "HOME"                      # crumb at home → /home
     e2e_wait_text "guest" 15
-    e2e_tap_text "Up one level"              # Up works above home → "/"
+    tap_retry "Up one level"              # Up works above home → "/"
     e2e_wait_text "etc" 15
     # Below-fold proof of the root listing: 19 entries at "/", "usr" sorts
     # past the viewport, so scroll it into view and assert. e2e_scroll_to_text
@@ -247,9 +261,55 @@ walk_up_flow() { # TAG
     if e2e_text_on_screen "Up one level"; then
         fail "Up button still visible at the server root (second visit)"
     fi
-    e2e_tap_text "SRV-E2E"                    # connection crumb → home
+    tap_retry "SRV-E2E"                    # connection crumb → home
     e2e_wait_text "projects" 15
     diag "crumb navigation verified (HOME, root, connection crumb)"
+}
+
+# Top-bar half taps (v20): in the dual-pane layout, tapping the bar's empty
+# background focuses the pane on that side; the title follows the focus; and
+# the real controls (drawer, refresh, overflow) keep priority, they work
+# WITHOUT moving focus. Assumes pane_fill_flow's end state: left pane in the
+# SFTP projects folder (title "projects"), right pane in local Download.
+bar_focus_flow() { # TAG
+    local tag="$1" w h tx1 ty1 tx2 ty2 ty
+    read -r w h <<< "$(e2e_disp_size)"
+    case $w in ''|*[!0-9]*) fail "bad display width from wm size: [$w]" ;; esac
+    read -r tx1 ty1 tx2 ty2 <<< "$(e2e_node_bounds "projects")"   # active title anchors the bar y
+    ty=$(((ty1 + ty2) / 2))
+    adb_e shell input tap $((w * 3 / 4)) "$ty"   # right-half background → focus right
+    sleep 2
+    shot "$tag-bar-right-focus"
+    assert_pane_fills "$E2E_OUT/$tag-bar-right-focus.png" "INTERNAL MEMORY" "SRV-E2E"
+    e2e_assert_text "Download"                    # title followed the focus
+    adb_e shell input tap $((w / 3)) "$ty"       # left-half background → focus left
+    sleep 2
+    shot "$tag-bar-left-focus"
+    assert_pane_fills "$E2E_OUT/$tag-bar-left-focus.png" "SRV-E2E" "INTERNAL MEMORY"
+    e2e_assert_text "projects"
+
+    diag "top bar: half taps move the focus"
+    # Re-focus right, then exercise every control: each must work WITHOUT
+    # stealing the focus (fill stays right, title stays Download).
+    adb_e shell input tap $((w * 3 / 4)) "$ty"; sleep 2
+    e2e_assert_text "Download"
+    tap_retry "Open drawer"
+    e2e_wait_text "Add connection" 10
+    back_key; sleep 1.5
+    e2e_wait_text "Download" 10
+    shot "$tag-bar-after-drawer"
+    assert_pane_fills "$E2E_OUT/$tag-bar-after-drawer.png" "INTERNAL MEMORY" "SRV-E2E"
+    tap_retry "Refresh"; sleep 2
+    shot "$tag-bar-after-refresh"
+    assert_pane_fills "$E2E_OUT/$tag-bar-after-refresh.png" "INTERNAL MEMORY" "SRV-E2E"
+    e2e_assert_text "Download"
+    tap_retry "More options"
+    e2e_wait_text "New folder" 10
+    back_key; sleep 1.5
+    shot "$tag-bar-after-overflow"
+    assert_pane_fills "$E2E_OUT/$tag-bar-after-overflow.png" "INTERNAL MEMORY" "SRV-E2E"
+    e2e_assert_text "Download"
+    diag "top bar: drawer/refresh/overflow work without stealing focus"
 }
 
 # ---------- setup ----------
@@ -286,6 +346,14 @@ if e2e_is_fold_avd; then
     walk_up_flow "07-folded"
     # Folded single-pane: the bar must be unchanged (no indicator in the pager).
     assert_bar_neutral "$E2E_OUT/07-folded-4-back-in-home.png" "SRV-E2E"
+    # Folded top bar behaves as today: controls work, no focus zones.
+    diag "folded: top bar controls"
+    tap_retry "Refresh"; sleep 2
+    e2e_wait_text "demo" 15
+    tap_retry "More options"
+    e2e_wait_text "New folder" 10
+    back_key; sleep 1.5
+    e2e_assert_text "demo"
 
     diag "fold AVD: unfold cycles, then unfolded pass"
     e2e_set_posture CLOSED
@@ -298,6 +366,7 @@ if e2e_is_fold_avd; then
     e2e_wait_text "projects" 30
     walk_up_flow "07-unfolded"
     pane_fill_flow "07-unfolded"
+    bar_focus_flow "07-unfolded"
     e2e_set_posture CLOSED
 else
     diag "phone AVD: portrait pass"
@@ -328,6 +397,7 @@ else
     e2e_launch "$PKG/.MainActivity"
     e2e_wait_text "projects" 30
     pane_fill_flow "07-dualpane"
+    bar_focus_flow "07-dualpane"
     adb_e shell wm size reset || true
     adb_e shell wm density reset || true
     adb_e shell wm size 2>/dev/null | grep -q "Override size" && fail "wm-size override survived reset" || true

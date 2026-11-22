@@ -122,31 +122,38 @@ fun FilesApp(vm: AppViewModel) {
             )
         },
     ) {
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        topBar = {
-            if (panel.selecting) {
-                SelectionTopBar(
-                    count = panel.selection.size,
-                    onClose = { vm.clearSelection(active) },
-                    onSelectAll = { vm.selectAll(active) },
-                    onInvert = { vm.invertSelection(active) },
-                )
-            } else {
-                FilesTopBar(
-                    title = folderTitle(vm, panel),
-                    subtitle = countsSubtitle(panel),
-                    sort = ui.sort,
-                    onSort = { vm.setSort(it) },
-                    onMenu = { scope.launch { drawerState.open() } },
-                    onSelectAll = { vm.selectAll(active) },
-                    onRefresh = { vm.refresh(active) },
-                    onNewFolder = { vm.createFolder(active) },
-                    onNewFile = { vm.createFile(active) },
-                    onNewConnection = { vm.openWizard() },
-                )
-            }
-        },
+    // Hoisted around the Scaffold so the top bar and the content branch on
+    // the same width (full window; equals the padded width on gesture nav).
+    BoxWithConstraints {
+        val wide = maxWidth >= WIDE_BREAKPOINT
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHost) },
+            topBar = {
+                if (panel.selecting) {
+                    SelectionTopBar(
+                        count = panel.selection.size,
+                        onClose = { vm.clearSelection(active) },
+                        onSelectAll = { vm.selectAll(active) },
+                        onInvert = { vm.invertSelection(active) },
+                    )
+                } else {
+                    FilesTopBar(
+                        title = folderTitle(vm, panel),
+                        subtitle = countsSubtitle(panel),
+                        sort = ui.sort,
+                        onSort = { vm.setSort(it) },
+                        onMenu = { scope.launch { drawerState.open() } },
+                        onSelectAll = { vm.selectAll(active) },
+                        onRefresh = { vm.refresh(active) },
+                        onNewFolder = { vm.createFolder(active) },
+                        onNewFile = { vm.createFile(active) },
+                        onNewConnection = { vm.openWizard() },
+                        // Two-pane only: bar background taps focus the pane on
+                        // that side. Single-pane has no inactive pane to focus.
+                        onPaneTap = if (wide) vm::setActive else null,
+                    )
+                }
+            },
         floatingActionButton = {
             if (!panel.selecting) {
                 val clip = ui.clipboard
@@ -218,8 +225,7 @@ fun FilesApp(vm: AppViewModel) {
             }
         },
     ) { padding ->
-        BoxWithConstraints(Modifier.padding(padding)) {
-            val wide = maxWidth >= WIDE_BREAKPOINT
+        Box(Modifier.padding(padding)) {
             if (wide) {
                 Row {
                     // Two-pane: the active pane's breadcrumb bar fills
@@ -246,6 +252,7 @@ fun FilesApp(vm: AppViewModel) {
                     )
                 }
             }
+        }
         }
     }
     }
