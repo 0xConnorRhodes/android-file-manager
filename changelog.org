@@ -1,3 +1,36 @@
+* v20: top bar half taps focus the pane (two-pane)
+<2026-11-22 Sun>
+
+Connor: there was no way to focus the other pane without interacting
+with its files. In the wide layout the Scaffold top bar's non-button
+background now focuses the pane on the tapped half (left half → pane 0,
+right half → pane 1); the Option A breadcrumb fill and the title move
+with the focus as for any focus change. The title text is part of its
+half's zone; the menu, refresh, and overflow buttons are children and
+consume their taps first, so controls keep priority and never move the
+focus. Scoped to the two-pane layout (onPaneTap passed only when wide);
+the folded pager bar is untouched, no visual change.
+
+Found while wiring it: the connection-name crumb still targeted the
+legacy blank path, so tapping it left the pane at "", rendered as a
+bare SRV-E2E-only breadcrumb bar with the connection name as title (the
+canonical-home state looked unreachable from crumbs). The crumb now
+targets the connection's canonical absolute home (AppViewModel caches
+the resolved home from startLocation; local stays "/"), so blank
+locations no longer get created by navigation.
+
+E2E: 07 grew bar_focus_flow, right-half tap asserts focus moved right
+(pixel fill + title switch), left-half tap moves it back, drawer,
+refresh, and overflow exercised and asserted to work WITHOUT stealing
+focus; the folded pass asserts today's controls still work. lib.sh
+e2e_disp_size now prefers the wm-size Override line, with an override
+active it concatenated physical+override into "1080x23402076" and
+callers' arithmetic blew up; and 07 wraps every remaining bare adb call
+(force-stop, launch, coordinate taps, keyevent) in retry helpers after
+three silent set -e deaths on transient adb nonzero under host load.
+Full file manager e2e suite green on phone and fold AVDs in all
+postures with status-bar contrast assertions; unit tests 74 green.
+
 * v19: active-pane indicator (Option A) in the two-pane layout
 <2026-11-21 Sat>
 

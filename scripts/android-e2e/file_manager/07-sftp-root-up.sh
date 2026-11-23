@@ -61,6 +61,37 @@ tap_retry() { # TEXT
     fail "could not find+tap: $1"
 }
 
+# Bare adb shell calls die silently under set -e on transient adb nonzero
+# (three different call sites hit across 2026-11-21/22 runs: wm size,
+# keyevent, force-stop). Retry + loud failure for every bare call left in
+# this scenario.
+stop_app() {
+    local i
+    for i in 1 2 3; do
+        if adb_e shell am force-stop "$PKG" >/dev/null 2>&1; then return 0; fi
+        sleep 2
+    done
+    fail "force-stop failed 3x"
+}
+
+launch_app() {
+    local i
+    for i in 1 2 3; do
+        if e2e_launch "$PKG/.MainActivity"; then return 0; fi
+        sleep 2
+    done
+    fail "activity launch failed 3x"
+}
+
+input_tap() { # X Y
+    local i
+    for i in 1 2 3; do
+        if adb_e shell input tap "$1" "$2" >/dev/null 2>&1; then return 0; fi
+        sleep 2
+    done
+    fail "input tap failed 3x"
+}
+
 shot() { # NAME, screenshot the active display + status-bar contrast assert
     e2e_shot_active_display "$1"
     e2e_assert_status_bar_legible "$E2E_OUT/$1.png" "$1"
@@ -188,7 +219,7 @@ ensure_sftp_fixture() {
 
 # ---------- wizard: password-auth connection ----------
 connect_fixture() {
-    e2e_launch "$PKG/.MainActivity"
+    launch_app
     e2e_wait_text "Internal Memory" 30
     e2e_tap_text "Open drawer"
     e2e_wait_text "Add connection" 10
@@ -277,12 +308,12 @@ bar_focus_flow() { # TAG
     case $w in ''|*[!0-9]*) fail "bad display width from wm size: [$w]" ;; esac
     read -r tx1 ty1 tx2 ty2 <<< "$(e2e_node_bounds "projects")"   # active title anchors the bar y
     ty=$(((ty1 + ty2) / 2))
-    adb_e shell input tap $((w * 3 / 4)) "$ty"   # right-half background → focus right
+    input_tap $((w * 3 / 4)) "$ty"   # right-half background → focus right
     sleep 2
     shot "$tag-bar-right-focus"
     assert_pane_fills "$E2E_OUT/$tag-bar-right-focus.png" "INTERNAL MEMORY" "SRV-E2E"
     e2e_assert_text "Download"                    # title followed the focus
-    adb_e shell input tap $((w / 3)) "$ty"       # left-half background → focus left
+    input_tap $((w / 3)) "$ty"       # left-half background → focus left
     sleep 2
     shot "$tag-bar-left-focus"
     assert_pane_fills "$E2E_OUT/$tag-bar-left-focus.png" "SRV-E2E" "INTERNAL MEMORY"
@@ -291,7 +322,7 @@ bar_focus_flow() { # TAG
     diag "top bar: half taps move the focus"
     # Re-focus right, then exercise every control: each must work WITHOUT
     # stealing the focus (fill stays right, title stays Download).
-    adb_e shell input tap $((w * 3 / 4)) "$ty"; sleep 2
+    input_tap $((w * 3 / 4)) "$ty"; sleep 2
     e2e_assert_text "Download"
     tap_retry "Open drawer"
     e2e_wait_text "Add connection" 10
@@ -347,11 +378,14 @@ if e2e_is_fold_avd; then
     # Folded single-pane: the bar must be unchanged (no indicator in the pager).
     assert_bar_neutral "$E2E_OUT/07-folded-4-back-in-home.png" "SRV-E2E"
     # Folded top bar behaves as today: controls work, no focus zones.
+    # (Settle first: right after 06's heavy matrix the emulator can be busy
+    # enough that uiautomator dumps fail for several seconds straight.)
     diag "folded: top bar controls"
+    sleep 3
     tap_retry "Refresh"; sleep 2
-    e2e_wait_text "demo" 15
+    e2e_wait_text "demo" 30
     tap_retry "More options"
-    e2e_wait_text "New folder" 10
+    e2e_wait_text "New folder" 30
     back_key; sleep 1.5
     e2e_assert_text "demo"
 
@@ -360,8 +394,8 @@ if e2e_is_fold_avd; then
     e2e_set_posture OPENED
     e2e_set_posture CLOSED
     e2e_set_posture OPENED
-    adb_e shell am force-stop "$PKG"; sleep 1
-    e2e_launch "$PKG/.MainActivity"
+    stop_app; sleep 1
+    launch_app
     # DataStore restore must land back on the saved absolute home.
     e2e_wait_text "projects" 30
     walk_up_flow "07-unfolded"
@@ -379,7 +413,7 @@ else
     diag "phone AVD: wm-size unfolded pass"
     set_display_override 2076x2152 480
     sleep 2
-    adb_e shell am force-stop "$PKG"; sleep 1
+    stop_app; sleep 1
     e2e_launch "$PKG/.MainActivity"
     e2e_wait_text "projects" 30
     walk_up_flow "07-unfolded"
@@ -393,8 +427,8 @@ else
     # the Option A indicator is exercised on the phone AVD too.
     set_display_override 2076x2152 390
     sleep 2
-    adb_e shell am force-stop "$PKG"; sleep 1
-    e2e_launch "$PKG/.MainActivity"
+    stop_app; sleep 1
+    launch_app
     e2e_wait_text "projects" 30
     pane_fill_flow "07-dualpane"
     bar_focus_flow "07-dualpane"

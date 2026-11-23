@@ -120,7 +120,10 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
     val filled = focused && fillBar
     val connName = vm.connectionName(panel.location.connId)
     val crumbs = buildList {
-        add(connName to "")
+        // The connection crumb targets the connection's canonical home (an
+        // absolute path for SFTP, "/" for local), not the legacy blank
+        // encoding, which rendered a bare SRV-E2E-only breadcrumb bar.
+        add(connName to vm.homeTarget(panel.location.connId))
         val path = panel.location.path.trim('/')
         // Absolute locations build crumb targets from "/" so taps navigate
         // to real absolute paths (SFTP parents above home); legacy
@@ -147,7 +150,10 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             ) {
                 items(crumbs) { crumb ->
-                    val isCurrent = crumb.second == panel.location.path ||
+                    // Segment crumbs own the current state when present; the
+                    // connection crumb is current only at a connection root.
+                    val isCurrent = crumb.second == panel.location.path &&
+                        (crumb.first != connName || crumbs.size == 1) ||
                         (crumb.second.isEmpty() && (panel.location.path.isEmpty() || panel.location.path == "/"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(

@@ -152,10 +152,24 @@ class AppViewModel(
         Location.LOCAL_ID -> Location(connId, "/")
         else -> try {
             registry.ensureRegistered(connId)
-            Location(connId, registry.get(connId).startFolder())
+            val folder = registry.get(connId).startFolder()
+            homeByConn[connId] = folder
+            Location(connId, folder)
         } catch (e: Exception) {
             Location(connId, "")
         }
+    }
+
+    /** Canonical absolute home per connection, for crumb targets: the
+     *  connection-name crumb navigates HERE (not to the legacy blank path,
+     *  which renders as a bare SRV-E2E-only breadcrumb with the connection
+     *  name as title). "" = home unresolved (server unreachable), same
+     *  rendering as before the absolutization. */
+    private val homeByConn = mutableMapOf<String, String>()
+
+    fun homeTarget(connId: String): String = when (connId) {
+        Location.LOCAL_ID -> "/"
+        else -> homeByConn[connId] ?: ""
     }
 
     /**
