@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.CheckCircle
@@ -17,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,11 +61,22 @@ fun OpenWithSheet(
             .getOrDefault(emptyList())
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        // Scrollable: handler rows + the six Open-as types overflow a phone
-        // screen's sheet; unscrollable content clipped the last rows (e2e).
+    // skipPartiallyExpanded: a default sheet state parks at the
+    // half-height anchor and cuts this fixed content off mid-list (the
+    // last Open-as rows never entered the tree at that anchor, which is
+    // what the first version of the fix missed). The sheet must open at
+    // its full content height.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // No scrolling anywhere in this sheet: it sizes to its content.
+        // The handler list is the one scrolling part and it is already
+        // capped (heightIn 280.dp below), so header + capped list + the
+        // six fixed Open-as rows fit the sheet at once and the last
+        // Open-as row ("Any") is fully on screen without a scroll. The
+        // old whole-column verticalScroll trapped those rows below the
+        // fold: 05-open-external had to scroll just to reach "Document".
         Column(
-            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
+            Modifier.navigationBarsPadding(),
         ) {
             Text(
                 "Open with",

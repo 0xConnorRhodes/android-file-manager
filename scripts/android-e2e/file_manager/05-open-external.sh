@@ -167,7 +167,11 @@ flow_pass() { # TAG
     e2e_wait_text "Open as…" 10
     e2e_wait_text "Image" 10
     shot_active "14-openwith-bin-$tag"
-    e2e_scroll_to_text "Document"
+    # Overlay reachability (lib.sh): the last Open-as row must be fully on
+    # screen with NO scrolling (the sheet sizes to its content; the old
+    # whole-sheet scroll is gone), then Document is tapped directly.
+    e2e_wait_text "Any" 10
+    e2e_assert_fully_visible "Any"
     tap_retry "Document"
     sleep 1.5
     shot_active "15-openas-document-$tag"

@@ -1,3 +1,15 @@
+* Open-with sheet: every Open-as row is on screen without scrolling
+<2026-11-26 Thu>
+
+Gardening pass (overlay controls fully visible without scrolling):
+the whole sheet used to be one scrolling column, so the six Open-as
+rows sat below the fold and reaching "Document" took a scroll (the
+e2e did exactly that). The sheet now sizes to its content with no
+scroll: the handler list was already capped at 280dp and scrolls
+internally, so header + capped list + all six Open-as rows fit at
+once. 05-open-external.sh now asserts the last row ("Any") with
+lib.sh's e2e_assert_fully_visible and taps Document directly.
+
 * v20: top bar half taps focus the pane (two-pane)
 <2026-11-22 Sun>
 

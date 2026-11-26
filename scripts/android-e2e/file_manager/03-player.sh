@@ -87,6 +87,9 @@ e2e_wait_text "Pause" 10
 diag "expand sheet"
 e2e_tap_text "Now playing: e2e_song_one.wav"
 e2e_wait_text "Dismiss player" 15
+# Overlay reachability (lib.sh): the sheet's play/pause control must be
+# fully on screen with no scrolling.
+e2e_assert_fully_visible "Pause"
 e2e_assert_text "Seek slider"
 has_seekbar || fail "expanded sheet has no seek slider"
 e2e_assert_text "1:30"          # sheet duration label
