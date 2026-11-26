@@ -1,4 +1,4 @@
-* Open-with sheet: every Open-as row is on screen without scrolling
+* v21: Open-with sheet: every Open-as row is on screen without scrolling
 <2026-11-26 Thu>
 
 Gardening pass (overlay controls fully visible without scrolling):
