@@ -1,3 +1,12 @@
+* Cold-start gardening: key-file read in the connection wizard moves off the main thread
+<2026-11-26 Thu>
+
+The wizard's key picker read the picked file with readText() inside
+the activity-result callback, on the main thread, during composition.
+The read now runs on Dispatchers.IO inside the wizard's existing
+coroutine scope; the picked path is still shown immediately. Found
+by the new run-checks cold-start check.
+
 * v21: Open-with sheet: every Open-as row is on screen without scrolling
 <2026-11-26 Thu>
 

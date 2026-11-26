@@ -52,9 +52,16 @@ fun ConnectionWizard(
     }
     val keyFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()?.let { keyText = it }
+            // The picker callback runs on the main thread: read the key
+            // file on Dispatchers.IO (cold-start check pattern).
+            scope.launch {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text != null) keyText = text
+            }
         }
     }
 
