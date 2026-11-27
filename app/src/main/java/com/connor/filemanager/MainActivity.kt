@@ -22,6 +22,17 @@ import com.connor.filemanager.fs.FsRegistry
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug builds only: flag main-thread disk IO in logcat
+        // (StrictMode) - the cold-start e2e scenario asserts on these.
+        // See the cold-start rule: no main-thread disk IO on startup paths.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build()
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build()
+            )
+        }
         setContent {
             // Status bar icons must contrast with the app's top bar, which
             // follows the system theme (dark surface in night mode). Without
