@@ -1,3 +1,13 @@
+* Cold-start gardening (e2e): storage stats and folder listings run on Dispatchers.IO
+<2026-11-26 Thu>
+
+The cold-start e2e scenario caught two more main-thread disk paths
+the static check cannot see: AppViewModel read StatFs free/total
+space on a main-resumed coroutine, and refresh() listed the folder
+(LocalFs.list) on the main thread. Both now run inside
+withContext(Dispatchers.IO). Zero StrictMode DiskReadViolations in
+the generic cold-start scenario.
+
 * Cold-start gardening: key-file read in the connection wizard moves off the main thread
 <2026-11-26 Thu>
 
