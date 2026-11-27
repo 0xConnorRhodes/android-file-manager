@@ -202,8 +202,13 @@ class AppViewModel(
                 )
             }
             try {
-                registry.ensureRegistered(p.location.connId)
-                val entries = registry.get(p.location.connId).list(p.location.path)
+                // Filesystem work off the main thread (cold-start
+                // gardening): this coroutine resumes on Main, and
+                // LocalFs.list stats every entry it returns.
+                val entries = withContext(Dispatchers.IO) {
+                    registry.ensureRegistered(p.location.connId)
+                    registry.get(p.location.connId).list(p.location.path)
+                }
                     // Hidden files (dotfiles) stay hidden; no view toggle yet.
                     .filterNot { it.name.startsWith(".") }
                     .sortedForDisplay(_ui.value.sort)
