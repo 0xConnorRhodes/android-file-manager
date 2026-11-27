@@ -17,7 +17,9 @@ import com.connor.filemanager.ops.TransferEngine
 import com.connor.filemanager.play.AndroidAudioFocus
 import com.connor.filemanager.play.AndroidMediaEngine
 import com.connor.filemanager.play.PlayerController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -103,10 +105,13 @@ class AppViewModel(
             }
         }
         viewModelScope.launch {
-            _ui.value = _ui.value.copy(
-                localFree = registry.local.freeSpace(),
-                localTotal = registry.local.totalSpace(),
-            )
+            // StatFs syscalls off the main thread (cold-start gardening):
+            // this coroutine resumes on Main, and freeSpace/totalSpace
+            // statvfs the filesystem synchronously.
+            val (free, total) = withContext(Dispatchers.IO) {
+                registry.local.freeSpace() to registry.local.totalSpace()
+            }
+            _ui.value = _ui.value.copy(localFree = free, localTotal = total)
         }
         viewModelScope.launch {
             // Restore each pane's last folder across app restarts. Locations
