@@ -32,7 +32,7 @@ for node in re.finditer(r"<node [^>]*>", xml):
     tag = node.group(0)
     if rid not in tag:
         continue
-    bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\", tag)
+    bm = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
     if bm:
         x1, y1, x2, y2 = map(int, bm.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
