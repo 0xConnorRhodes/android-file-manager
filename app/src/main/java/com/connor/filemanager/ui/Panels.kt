@@ -1,15 +1,22 @@
 package com.connor.filemanager.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -25,11 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,9 +120,12 @@ fun PanelView(vm: AppViewModel, index: Int, modifier: Modifier, focused: Boolean
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused: Boolean,
                         fillBar: Boolean) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     // Option A (Connor's pick): in the two-pane layout the ACTIVE pane's bar
     // fills with primaryContainer and its content draws in onPrimaryContainer
     // tones; the inactive pane keeps surfaceVariant. The current crumb reads
@@ -149,23 +162,23 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                 state = listState,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             ) {
-                items(crumbs) { crumb ->
+                itemsIndexed(crumbs) { crumbIndex, crumb ->
+                    val isLast = crumbIndex == crumbs.lastIndex
                     // Segment crumbs own the current state when present; the
                     // connection crumb is current only at a connection root.
                     val isCurrent = crumb.second == panel.location.path &&
                         (crumb.first != connName || crumbs.size == 1) ||
                         (crumb.second.isEmpty() && (panel.location.path.isEmpty() || panel.location.path == "/"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
+                        // The last crumb is the current folder: a long press
+                        // copies its path (combinedClickable keeps the long
+                        // press from also firing the click, so no navigation
+                        // happens). Other crumbs keep the plain button.
+                        val crumbContent: @Composable () -> Unit = {
                             Text(
                                 crumb.first.uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = when {
-                                    // On the filled bar, weight separates the
-                                    // current crumb instead of pane focus.
                                     filled -> if (isCurrent) FontWeight.Bold else FontWeight.Normal
                                     isCurrent || focused -> FontWeight.Bold
                                     else -> FontWeight.Normal
@@ -180,7 +193,31 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (crumb != crumbs.last()) {
+                        if (isLast) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .combinedClickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = LocalIndication.current,
+                                        onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
+                                        onLongClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            clipboard?.setPrimaryClip(
+                                                ClipData.newPlainText("folder path", Location.copyTextFor(panel.location)),
+                                            )
+                                        },
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                            ) { crumbContent() }
+                        } else {
+                            TextButton(
+                                onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) { crumbContent() }
+                        }
+                        if (!isLast) {
                             Icon(
                                 Icons.Filled.ChevronRight, null,
                                 tint = if (filled) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)

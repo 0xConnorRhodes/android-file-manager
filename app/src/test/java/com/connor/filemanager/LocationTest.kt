@@ -57,6 +57,18 @@ class LocationTest {
     }
 
     @Test
+    fun copyTextForBreadcrumbLongPressIsTheInternalPath() {
+        // Local pane deep in a folder: exactly the internal path, no decoration.
+        assertEquals("/Music/music_archive", Location.copyTextFor(Location(Location.LOCAL_ID, "/Music/music_archive")))
+        // SFTP pane (the STORE > MEDIA > MUSIC > MUSIC_ARCHIVE case): the
+        // absolute server path for that location.
+        assertEquals("/media/music/music_archive", Location.copyTextFor(Location("store", "/media/music/music_archive")))
+        // Roots copy their own internal path too.
+        assertEquals("/", Location.copyTextFor(Location(Location.LOCAL_ID, "/")))
+        assertEquals("/media", Location.copyTextFor(Location("store", "/media")))
+    }
+
+    @Test
     fun childBuildsLocation() {
         assertEquals(Location("local", "/a/b"), Location("local", "/a").child("b"))
         assertEquals(Location("s1", "a/b"), Location("s1", "a").child("b"))

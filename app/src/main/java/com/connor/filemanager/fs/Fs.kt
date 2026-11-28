@@ -31,6 +31,12 @@ data class Location(val connId: String, val path: String) {
         }
 
         fun nameOf(path: String): String = path.trimEnd('/').substringAfterLast('/')
+
+        /** Text copied to the system clipboard when the current folder's
+         *  breadcrumb segment is long-pressed: the folder's path exactly as
+         *  the app uses it internally ([Location.path]), an absolute path
+         *  on its filesystem, with no decoration added. */
+        fun copyTextFor(location: Location): String = location.path
     }
 }
 
