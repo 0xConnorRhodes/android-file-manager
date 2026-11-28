@@ -1,3 +1,24 @@
+* v22: long-press the last breadcrumb segment copies the folder path
+<2026-11-28 Sat>
+
+In each pane's breadcrumb bar (Breadcrumbs in ui/Panels.kt, shared by
+both panes), the last segment, the current folder, is now a
+combinedClickable: a tap still navigates as before, and a long press
+copies the folder path to the system clipboard with a LongPress
+haptic and no navigation. The copied text is Location.copyTextFor,
+exactly the pane's internal Location.path (for example
+/media/music/music_archive on an SFTP pane, /E2ECopy for a local
+folder under the storage root), no decoration. Intermediate segments
+keep the plain TextButton behaviour.
+
+Unit: LocationTest.copyTextForBreadcrumbLongPressIsTheInternalPath
+(local deep path, SFTP absolute path, roots); full suite 75 tests
+passed on the build machine. E2E: new scenario 08-breadcrumb-copy on the fold
+AVD, unfolded long-press on E2ECOPY read the clipboard back by paste
+as exactly /E2ECopy, folded long-press on SUB read back exactly
+/E2ECopy/Sub, no navigation in either posture, status bar legible in
+both screenshots.
+
 * Cold-start gardening (e2e): storage stats and folder listings run on Dispatchers.IO
 <2026-11-26 Thu>
 
