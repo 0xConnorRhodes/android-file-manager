@@ -1,4 +1,4 @@
-* v22: long-press the last breadcrumb segment copies the folder path
+* v23: long-press the last breadcrumb segment copies the folder path
 <2026-11-28 Sat>
 
 In each pane's breadcrumb bar (Breadcrumbs in ui/Panels.kt, shared by
