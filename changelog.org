@@ -1,3 +1,36 @@
+* v24: tap any breadcrumb segment to jump to that folder
+<2026-11-28 Sat>
+
+Every segment in each pane's breadcrumb bar is individually tappable,
+in both panes and for local and SFTP locations: tapping an
+intermediate segment navigates that pane straight to that ancestor
+folder, and tapping the first segment (the location's display name,
+for example NAS, SYNC, STORE) navigates that pane to the
+location's root, its canonical home. The separator glyphs are not tap
+targets. Navigation goes through AppViewModel.navigate, the same path
+as drilling into a folder or using the up button, so pane state and
+back behaviour stay consistent. The v23 behaviour is preserved
+exactly: the last segment's tap is unchanged, and its long press
+still copies the full path (Location.copyTextFor) with haptic
+feedback and no navigation. The up-arrow button is unchanged.
+
+The crumb-to-location mapping is now extracted from the Breadcrumbs
+composable into tested code: fs.Breadcrumb plus
+fs.breadcrumbsFor(location, connName, homeTarget) in fs/Fs.kt, used by
+ui/Panels.kt. Unit: LocationTest breadcrumb tests (local deep path,
+the SFTP NAS > MEDIA > PROCESSED_MEDIA case, an SFTP home
+below the server root, roots, and legacy relative/blank paths); full
+suite 78 tests passed on the build machine. E2E: new scenario
+09-breadcrumb-jump on the fold AVD: seeded E2EJump/Level1/Level2,
+unfolded it drilled three levels deep in the RIGHT pane and tapped
+the LEVEL1 crumb (pane showed Level1 contents, DeepFile gone), then
+the root crumb (pane showed the storage root), and repeated both
+jumps in the LEFT pane (E2EJUMP intermediate crumb, then the root
+crumb); folded it repeated the intermediate and root jumps in the
+visible pane. Status bar legible in both postures' screenshots,
+read and checked. 08-breadcrumb-copy re-run in the same run and
+passed, proving the long-press copy still works.
+
 * v23: long-press the last breadcrumb segment copies the folder path
 <2026-11-28 Sat>
 
