@@ -40,6 +40,32 @@ data class Location(val connId: String, val path: String) {
     }
 }
 
+/** One breadcrumb segment: [label] as shown in the bar, [targetPath] as
+ *  the path tapping it navigates its pane to. */
+data class Breadcrumb(val label: String, val targetPath: String)
+
+/** Crumb-to-location mapping for a pane's breadcrumb bar, extracted from
+ *  the composable so unit tests own it. The first crumb is the location
+ *  itself: its label is the connection's display name and its target is
+ *  the location's root ([homeTarget], the connection's canonical home:
+ *  "/" for local, the absolute home for SFTP, "" when unresolved).
+ *  Each following crumb is one path segment, targeting that ancestor
+ *  folder. Absolute locations build targets from "/" so taps navigate
+ *  to real absolute paths (SFTP parents above home); legacy
+ *  home-relative paths keep joining from "". */
+fun breadcrumbsFor(location: Location, connName: String, homeTarget: String): List<Breadcrumb> =
+    buildList {
+        add(Breadcrumb(connName, homeTarget))
+        val path = location.path.trim('/')
+        var acc = if (location.path.startsWith("/")) "/" else ""
+        if (location.path.isNotEmpty() && location.path != "/") {
+            for (seg in path.split('/').filter { it.isNotEmpty() }) {
+                acc = Location.joinPath(acc, seg)
+                add(Breadcrumb(seg, acc))
+            }
+        }
+    }
+
 /** One row in a file listing. [childCount] is non-null for directories when the
  *  filesystem can count children cheaply (local); null means unknown (remote).
  *  [ctimeMs] is the creation/birth time, best effort: 0 means unknown and falls

@@ -49,6 +49,7 @@ import com.connor.filemanager.PanelState
 import com.connor.filemanager.cacheRemoteEntry
 import com.connor.filemanager.fs.FsEntry
 import com.connor.filemanager.fs.Location
+import com.connor.filemanager.fs.breadcrumbsFor
 import com.connor.filemanager.humanDate
 import com.connor.filemanager.humanSize
 import com.connor.filemanager.ApkIcon
@@ -132,23 +133,13 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
     // by weight + tone there, the old primary tone would clash on the fill.
     val filled = focused && fillBar
     val connName = vm.connectionName(panel.location.connId)
-    val crumbs = buildList {
-        // The connection crumb targets the connection's canonical home (an
-        // absolute path for SFTP, "/" for local), not the legacy blank
-        // encoding, which rendered a bare SRV-E2E-only breadcrumb bar.
-        add(connName to vm.homeTarget(panel.location.connId))
-        val path = panel.location.path.trim('/')
-        // Absolute locations build crumb targets from "/" so taps navigate
-        // to real absolute paths (SFTP parents above home); legacy
-        // home-relative paths keep joining from "".
-        var acc = if (panel.location.path.startsWith("/")) "/" else ""
-        if (panel.location.path.isNotEmpty() && panel.location.path != "/") {
-            for (seg in path.split('/').filter { it.isNotEmpty() }) {
-                acc = Location.joinPath(acc, seg)
-                add(seg to acc)
-            }
-        }
-    }
+    // Crumb targets come from the tested mapping in fs/Fs.kt: the
+    // connection crumb targets the connection's canonical home (an
+    // absolute path for SFTP, "/" for local), not the legacy blank
+    // encoding, and every segment crumb targets its ancestor folder.
+    // Every crumb below is individually tappable and navigates this pane
+    // through vm.navigate, like drilling in or using the up button.
+    val crumbs = breadcrumbsFor(panel.location, connName, vm.homeTarget(panel.location.connId))
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(crumbs.size) {
         if (crumbs.isNotEmpty()) listState.scrollToItem(crumbs.size - 1)
@@ -166,9 +157,9 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                     val isLast = crumbIndex == crumbs.lastIndex
                     // Segment crumbs own the current state when present; the
                     // connection crumb is current only at a connection root.
-                    val isCurrent = crumb.second == panel.location.path &&
-                        (crumb.first != connName || crumbs.size == 1) ||
-                        (crumb.second.isEmpty() && (panel.location.path.isEmpty() || panel.location.path == "/"))
+                    val isCurrent = crumb.targetPath == panel.location.path &&
+                        (crumb.label != connName || crumbs.size == 1) ||
+                        (crumb.targetPath.isEmpty() && (panel.location.path.isEmpty() || panel.location.path == "/"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // The last crumb is the current folder: a long press
                         // copies its path (combinedClickable keeps the long
@@ -176,7 +167,7 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                         // happens). Other crumbs keep the plain button.
                         val crumbContent: @Composable () -> Unit = {
                             Text(
-                                crumb.first.uppercase(),
+                                crumb.label.uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = when {
                                     filled -> if (isCurrent) FontWeight.Bold else FontWeight.Normal
@@ -200,7 +191,7 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                                     .combinedClickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = LocalIndication.current,
-                                        onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
+                                        onClick = { vm.navigate(index, panel.location.copy(path = crumb.targetPath)) },
                                         onLongClick = {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -213,7 +204,7 @@ private fun Breadcrumbs(vm: AppViewModel, index: Int, panel: PanelState, focused
                             ) { crumbContent() }
                         } else {
                             TextButton(
-                                onClick = { vm.navigate(index, panel.location.copy(path = crumb.second)) },
+                                onClick = { vm.navigate(index, panel.location.copy(path = crumb.targetPath)) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             ) { crumbContent() }
                         }
