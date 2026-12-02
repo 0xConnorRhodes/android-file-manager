@@ -43,14 +43,12 @@ the pooled fold AVD at their folder-navigation steps and fail
 identically on the unmodified base commit (A/B verified), so
 those failures are pre-existing fold-pool issues, not this
 change; 03 passes on the phone AVD including its stacked
-player-plus-selection-bar leg. 06-type-matrix fails on this host
-with tapped files opening the AVD's system default handlers
-(Drive, Photos) instead of the scenario's test handlers; A/B
-against current main shows the same failures there (see the
-session report), so it is also pre-existing. 07-sftp-root-up was
-not re-run to completion in this session (timeboxed out after
-repeated multi-agent emulator contention); the wizard and SFTP
-paths it covers are exercised by 01-basics, which passes.
+player-plus-selection-bar leg. 07-sftp-root-up also passes.
+06-type-matrix fails on this host with tapped files opening the
+AVD's system default handlers (Drive, Photos) instead of the
+scenario's test handlers; the A/B run against current main
+reproduced the exact folded pdf failure there (Test PDF A
+expected, Drive opened), so it is also pre-existing.
 
 * v24: tap any breadcrumb segment to jump to that folder
 <2026-11-28 Sat>
