@@ -84,6 +84,9 @@ fun ConnectionWizard(
         else -> true
     }
 
+    // Read outside this wizard's own Scaffold for the same reason as
+    // FilesApp: Scaffold consumes the nav inset for its bottomBar slot.
+    val navBottomInset = navigationBarBottomInset()
     Surface(Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
@@ -99,7 +102,10 @@ fun ConnectionWizard(
             bottomBar = {
                 Surface(shadowElevation = 8.dp) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        // Raised by nav inset + 8.dp like the main
+                        // selection bar; the Surface background still
+                        // extends to the screen edge.
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp + navBottomInset),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         if (step != Step.TYPE) {

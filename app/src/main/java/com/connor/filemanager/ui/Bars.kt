@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.connor.filemanager.AppViewModel
 import com.connor.filemanager.Clipboard
@@ -227,8 +229,23 @@ fun SelectionTopBar(
  *  mid-word, e2e screenshot caught it), so a crowded bar on a narrow
  *  screen flips the whole row icon-only with contentDescriptions; wide
  *  (unfolded fold) screens keep labels. The dump matches either way. */
+/** Bottom inset of the system navigation / gesture bar, read in the
+ *  caller's composition scope. Scaffold consumes WindowInsets for its
+ *  bottomBar slot, so a bar reading navigationBarsPadding() inside that
+ *  slot gets zero and sits flush on the gesture bar (Connor's Pixel 9
+ *  Pro Fold report, 2026-12-01). Callers outside the Scaffold (FilesApp,
+ *  the wizard) read this first and pass the value in; bars take the max
+ *  of the passed value and their own read, so a non-Scaffold caller
+ *  still works. */
+@Composable
+fun navigationBarBottomInset(): Dp {
+    val density = LocalDensity.current
+    return with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+}
+
 @Composable
 fun SelectionBottomBar(
+    bottomInset: Dp = 0.dp,
     single: Boolean,
     canShare: Boolean,
     canOpenWith: Boolean,
@@ -243,9 +260,13 @@ fun SelectionBottomBar(
     val actions = 2 + (if (canShare) 1 else 0) + (if (canOpenWith) 1 else 0) +
         1 + (if (single) 1 else 0)
     val iconOnly = narrow && actions >= 6
+    // Background (Surface) fills the full bar height including the
+    // bottom padding below, so it still extends to the screen edge;
+    // only the tappable Row content is raised by inset + 8.dp.
+    val bottomPad = maxOf(bottomInset, navigationBarBottomInset()) + 8.dp
     Surface(shadowElevation = 8.dp) {
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = bottomPad),
         ) {
             BarAction(Icons.Filled.ContentCut, "Cut", onCut, Modifier.weight(1f), iconOnly = iconOnly)
             BarAction(Icons.Filled.ContentCopy, "Copy", onCopy, Modifier.weight(1f), iconOnly = iconOnly)
@@ -368,9 +389,12 @@ fun ClipboardChip(clip: Clipboard, onClear: () -> Unit) {
     }
 }
 
-/** Bottom card for the running operation with progress + cancel. */
+/** Bottom card for the running operation with progress + cancel.
+ *  [bottomPadding] is the raised-bottom amount (nav inset + 8.dp) from
+ *  the caller when this card is the bottommost surface; 0 when another
+ *  bar (mini player / selection bar) sits below it. */
 @Composable
-fun OpsOverlay(vm: AppViewModel) {
+fun OpsOverlay(vm: AppViewModel, bottomPadding: Dp = 0.dp) {
     val ops by vm.engine.ops.collectAsState()
     val running = ops.lastOrNull { it.running }
     val finished = ops.lastOrNull { !it.running }
@@ -380,7 +404,7 @@ fun OpsOverlay(vm: AppViewModel) {
             if (running != null) {
                 Surface(shadowElevation = 8.dp) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 10.dp + if (finished != null && !finished.success) 0.dp else bottomPadding),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -411,7 +435,7 @@ fun OpsOverlay(vm: AppViewModel) {
             if (finished != null && !finished.success) {
                 Surface(shadowElevation = 8.dp) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 10.dp + bottomPadding),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

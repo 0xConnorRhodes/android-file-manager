@@ -126,6 +126,11 @@ fun FilesApp(vm: AppViewModel) {
     // the same width (full window; equals the padded width on gesture nav).
     BoxWithConstraints {
         val wide = maxWidth >= WIDE_BREAKPOINT
+        // Read the nav-bar inset HERE, outside the Scaffold: Scaffold
+        // consumes it for its bottomBar slot, so reading it inside the
+        // selection bar returned zero and the bar sat flush on the
+        // gesture bar. Passed into every bottommost surface below.
+        val navBottomInset = navigationBarBottomInset()
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHost) },
             topBar = {
@@ -191,6 +196,7 @@ fun FilesApp(vm: AppViewModel) {
                         )
                     }
                     SelectionBottomBar(
+                        bottomInset = navBottomInset,
                         single = ui.panels[active].selection.size == 1,
                         canShare = shareableEntries(panel.location.connId, vm.selectedEntries(active)).isNotEmpty(),
                         canOpenWith = vm.selectedEntries(active).singleOrNull()?.let { !it.dir } == true,
@@ -212,13 +218,14 @@ fun FilesApp(vm: AppViewModel) {
                         onRename = { vm.rename(active, vm.selectedEntries(active).firstOrNull() ?: return@SelectionBottomBar) },
                     )
                 } else {
-                    OpsOverlay(vm)
+                    OpsOverlay(vm, bottomPadding = if (playerUi == null) navBottomInset + 8.dp else 0.dp)
                     playerUi?.let { p ->
                         PlayerBar(
                             player = p,
                             onTogglePause = { vm.player.togglePause() },
                             onClose = { vm.player.stop(); playerSheetOpen = false },
                             onExpand = { playerSheetOpen = true },
+                            bottomPadding = navBottomInset + 8.dp,
                         )
                     }
                 }

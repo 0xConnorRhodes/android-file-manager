@@ -34,6 +34,11 @@ fun PlayerBar(
     onTogglePause: () -> Unit,
     onClose: () -> Unit,
     onExpand: () -> Unit,
+    // Raised-bottom amount (nav inset + 8.dp) when this bar is the
+    // bottommost surface; 0 when the selection bar sits below it.
+    // The spacer is inside the Surface, so its background still
+    // extends to the screen edge and only the controls move up.
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     Surface(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
@@ -104,6 +109,7 @@ fun PlayerBar(
                     Icon(Icons.Filled.Close, null, modifier = Modifier.size(20.dp))
                 }
             }
+            if (bottomPadding > 0.dp) Spacer(Modifier.height(bottomPadding))
         }
     }
 }
