@@ -58,10 +58,12 @@ diag "granting all-files access, seeding E2EBarFile"
 adb_e shell pm clear "$PKG" >/dev/null
 adb_e shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
-adb_e shell "rm -rf /storage/emulated/0/E2EBarFile '/storage/emulated/0/E2EBarFile (1)'; touch /storage/emulated/0/E2EBarFile"
+adb_e shell "rm -rf /storage/emulated/0/E2EBar; mkdir -p /storage/emulated/0/E2EBar; touch /storage/emulated/0/E2EBar/E2EBarFile"
 
 e2e_launch "$PKG/.MainActivity"
 e2e_wait_text "Internal Memory" 30
+e2e_wait_text "E2EBar" 20
+e2e_tap_text "E2EBar"
 e2e_wait_text "E2EBarFile" 20
 
 # ---------- unfolded ----------
