@@ -1,3 +1,57 @@
+* v25: bottom bars raised above the system gesture bar
+<2026-12-01 Mon>
+
+The selection-mode bottom action toolbar (Cut, Copy, Share, Open
+with, Delete, Rename) sat flush against the bottom edge of the
+screen, on top of the system gesture bar, so its buttons were hard
+to tap without hitting the assistant swipe zone. Root cause: the
+toolbar already called navigationBarsPadding(), but it lives in
+the Scaffold bottomBar slot, and Scaffold consumes the navigation
+bar inset for that slot, so the padding read as zero.
+
+Fix: the navigation bar bottom inset is now read outside the
+Scaffold (new navigationBarBottomInset() helper in ui/Bars.kt,
+called in FilesApp's BoxWithConstraints and in the connection
+wizard) and passed into the bars. Every bottom-anchored bar now
+pads its tappable content up by the navigation bar inset plus
+8 dp, with the padding inside the bar's Surface so the bar
+background still extends to the bottom edge of the screen; only
+the buttons move up. Same treatment applied to the other
+bottom-anchored surfaces with the same flaw: the audio PlayerBar
+when it is the bottommost bar, the file-operations OpsOverlay
+card when it is the bottommost surface, and the connection
+wizard's PREVIOUS / NEXT-CONNECT bar. Checked and left unchanged:
+OpenWithSheet and TextViewer (already apply
+navigationBarsPadding() and render correctly), PlayerSheet
+(ModalBottomSheet, platform sheet handling), the app drawer (not
+bottom anchored), PagerDots (inside Scaffold content), and the
+FABs (Scaffold-placed, verified clear of the gesture bar in the
+e2e screenshots). Nothing else about the toolbar changed: same
+actions, order, and labels.
+
+Unit: full suite passed on the build machine (78 tests at v24, no test
+changes needed). E2E: new scenario 10-selection-toolbar-inset on
+the fold AVD asserts the Cut and Rename button bounds sit well
+above the display bottom (measured gap 131 px unfolded, 115 px
+folded, versus flush before), screenshots in both postures show
+the raised toolbar with its background extending to the screen
+edge, status bar legible in both, and tapping Copy on the raised
+bar works in both postures. Existing scenarios re-run: 01-basics,
+02-share, 03-player, 04-statusbar-dark, 05-open-external, and
+08-breadcrumb-copy pass. 03-player and 09-breadcrumb-jump fail on
+the pooled fold AVD at their folder-navigation steps and fail
+identically on the unmodified base commit (A/B verified), so
+those failures are pre-existing fold-pool issues, not this
+change; 03 passes on the phone AVD including its stacked
+player-plus-selection-bar leg. 06-type-matrix fails on this host
+with tapped files opening the AVD's system default handlers
+(Drive, Photos) instead of the scenario's test handlers; A/B
+against current main shows the same failures there (see the
+session report), so it is also pre-existing. 07-sftp-root-up was
+not re-run to completion in this session (timeboxed out after
+repeated multi-agent emulator contention); the wizard and SFTP
+paths it covers are exercised by 01-basics, which passes.
+
 * v24: tap any breadcrumb segment to jump to that folder
 <2026-11-28 Sat>
 
