@@ -5,7 +5,7 @@
 # the contents are pasted into the Settings search field and the field's
 # text must equal the expected path exactly. (Direct read-back is not
 # available on this image: `cmd clipboard` prints "No shell command
-# implementation.", same as the dev_queue_manager long-press-copy scenario.)
+# implementation.", as every clipboard-verify scenario sees.)
 # Postures: checks run unfolded, then folded on a fold AVD, with
 # screenshots + status-bar legibility in both.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
