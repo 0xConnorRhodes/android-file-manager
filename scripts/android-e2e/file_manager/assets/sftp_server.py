@@ -95,46 +95,50 @@ class ServingSFTPInterface(paramiko.SFTPServerInterface):
     OP_UNSUPPORTED to everything, which made every SFTP listing (and so
     scenarios 01/02's remote legs) fail right after a successful auth.
 
-    Path model: RELATIVE paths land in the home dir; absolute paths resolve
-    inside SANDBOX (normpath'd). This mirrors a plain OpenSSH SFTP server
-    from the app's point of view: the user's home is the start folder, but
-    "/" is the server root, so the app's up-navigation above home
-    (07-sftp-root-up) has real parents to walk and a root listing to render.
-    Everything stays inside the sandbox; nothing on the host is reachable.
+    Path model: CHROOT. The app-visible namespace is the sandbox: "/" is
+    SANDBOX (the server root), "/home/demo" is the served home, and every
+    absolute app path resolves under SANDBOX, so the app's up-navigation
+    above home (07-sftp-root-up) has real parents to walk and a root
+    listing to render, while nothing on the host is reachable. RELATIVE
+    paths land in the home dir. realpath/canonicalize return APP-visible
+    absolute paths (sandbox-relative), which is what sshj stores and
+    navigates with afterwards.
 
     REALPATH dispatch: paramiko 5.x calls canonicalize(); older versions
-    called realpath(). Both resolve the same way. Realpath is what sshj's
-    SFTPClient.realpath(".") uses to canonicalize the app's home folder.
+    called realpath(). Both resolve the same way.
     """
 
     ROOT = HOME_DIR
 
     def _resolve(self, path):
+        """App-visible path -> OS path inside the sandbox."""
         p = path or "/"
-        if p.startswith("/"):
-            norm = os.path.normpath(p)
-            # Server-issued absolute paths (the app canonicalizes home once,
-            # then navigates with those paths) are already inside the
-            # sandbox; anything else maps inside it.
-            if norm == SANDBOX or norm.startswith(SANDBOX + "/"):
-                return norm
-            return os.path.join(SANDBOX, norm.lstrip("/"))
         if p in ("", "."):
             return self.ROOT
-        return os.path.join(self.ROOT, p)
+        if p.startswith("/"):
+            return os.path.normpath(os.path.join(SANDBOX, p.lstrip("/")))
+        return os.path.normpath(os.path.join(self.ROOT, p))
+
+    def _app_path(self, os_path):
+        """OS path inside the sandbox -> app-visible absolute path."""
+        rel = os.path.relpath(os_path, SANDBOX)
+        return "/" if rel == "." else "/" + rel
+
+    def _resolve_app(self, path):
+        return self._app_path(self._resolve(path))
 
     # paramiko 5.x name; older versions used realpath().
     def canonicalize(self, path):
-        return self._resolve(path)
+        return self._resolve_app(path)
 
     def realpath(self, path):
-        return self._resolve(path)
+        return self._resolve_app(path)
 
     def _realpath(self, path):
-        return self._resolve(path)
+        return self._resolve_app(path)
 
     def list_folder(self, path):
-        path = self._realpath(path)
+        path = self._resolve(path)
         try:
             names = os.listdir(path)
         except OSError:
@@ -150,43 +154,43 @@ class ServingSFTPInterface(paramiko.SFTPServerInterface):
 
     def stat(self, path):
         try:
-            return paramiko.SFTPAttributes.from_stat(os.stat(self._realpath(path)))
+            return paramiko.SFTPAttributes.from_stat(os.stat(self._resolve(path)))
         except OSError:
             return paramiko.SFTP_NO_SUCH_FILE
 
     def lstat(self, path):
         try:
-            return paramiko.SFTPAttributes.from_stat(os.lstat(self._realpath(path)))
+            return paramiko.SFTPAttributes.from_stat(os.lstat(self._resolve(path)))
         except OSError:
             return paramiko.SFTP_NO_SUCH_FILE
 
     def open(self, path, flags, attr):
-        return ServingSFTPHandle(self._realpath(path), flags)
+        return ServingSFTPHandle(self._resolve(path), flags)
 
     def remove(self, path):
         try:
-            os.remove(self._realpath(path))
+            os.remove(self._resolve(path))
             return paramiko.SFTP_OK
         except OSError:
             return paramiko.SFTP_FAILURE
 
     def rename(self, oldpath, newpath):
         try:
-            os.rename(self._realpath(oldpath), self._realpath(newpath))
+            os.rename(self._resolve(oldpath), self._resolve(newpath))
             return paramiko.SFTP_OK
         except OSError:
             return paramiko.SFTP_FAILURE
 
     def mkdir(self, path, attr):
         try:
-            os.mkdir(self._realpath(path))
+            os.mkdir(self._resolve(path))
             return paramiko.SFTP_OK
         except OSError:
             return paramiko.SFTP_FAILURE
 
     def rmdir(self, path):
         try:
-            os.rmdir(self._realpath(path))
+            os.rmdir(self._resolve(path))
             return paramiko.SFTP_OK
         except OSError:
             return paramiko.SFTP_FAILURE
