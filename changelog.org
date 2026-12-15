@@ -1,3 +1,18 @@
+* Standalone: device-local diagnostics, nothing baked into the build
+
+The app's old build baked a telemetry endpoint (a CouchDB host, a
+username, and a decrypted-at-build-time password) into every APK via
+BuildConfig, and diagnostics PUT each connection outcome straight to
+that server. That is gone: the credentials and the endpoint are out of
+the build entirely, and diagnostics are now a device-local JSONL file
+in app-private storage behind an off-by-default toggle in the drawer
+(the events file rotates at 5 MB, one previous generation kept; the
+toggle persists across updates). The SFTP e2e fixture server now serves
+a synthetic sandbox tree instead of the host user's real home, with a
+dedicated fixture user; app behavior is unchanged. Everything else
+about the app is the same as the last release: same install identity,
+same signing, same features.
+
 * v25: bottom bars raised above the system gesture bar
 <2026-12-01 Mon>
 
