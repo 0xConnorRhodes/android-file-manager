@@ -15,11 +15,6 @@ val versionProps = Properties().apply {
     if (f.isFile) f.inputStream().use { load(it) }
 }
 
-apply(from = rootProject.file("../forge-secrets.gradle"))
-
-fun forgeSecret(property: String, extract: String): String =
-    (extra["forgeSecretLiteral"] as groovy.lang.Closure<*>).call(property, extract) as String
-
 android {
     namespace = "com.connor.filemanager"
     compileSdk = 35
@@ -39,13 +34,6 @@ android {
             "String",
             "SOURCE_HASH",
             "\"SRCHASH:" + providers.gradleProperty("app.sourceHash").getOrElse("dev") + "\""
-        )
-        buildConfigField("String", "COUCH_URL", "\"https://couchdb.example.com\"")
-        buildConfigField("String", "COUCH_USER", "\"demo\"")
-        buildConfigField(
-            "String",
-            "COUCH_PASSWORD",
-            forgeSecret("couchPassword", """["couchdb"]["adminPassword"]""")
         )
     }
 

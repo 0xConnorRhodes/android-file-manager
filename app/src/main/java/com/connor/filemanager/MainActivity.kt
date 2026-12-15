@@ -14,6 +14,7 @@ import com.connor.filemanager.data.ConnectionsRepo
 import com.connor.filemanager.data.KeystoreCipher
 import com.connor.filemanager.data.PanelLocationsRepo
 import com.connor.filemanager.data.SortPrefsRepo
+import com.connor.filemanager.data.Telemetry
 import com.connor.filemanager.ops.TransferEngine
 import com.connor.filemanager.ui.FileManagerTheme
 import com.connor.filemanager.ui.FilesApp
@@ -22,9 +23,12 @@ import com.connor.filemanager.fs.FsRegistry
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Diagnostics gate is read once here; the drawer's toggle flips it
+        // live and persists the value.
+        Telemetry.init(applicationContext)
         // Debug builds only: flag main-thread disk IO in logcat
-        // (StrictMode) - the cold-start e2e scenario asserts on these.
-        // See the cold-start rule: no main-thread disk IO on startup paths.
+        // (StrictMode); the cold-start rule bans main-thread disk IO on
+        // startup paths, and the assertions key on these log lines.
         if (BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(
                 android.os.StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build()

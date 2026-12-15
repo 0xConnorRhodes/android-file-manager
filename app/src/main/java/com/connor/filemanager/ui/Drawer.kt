@@ -14,11 +14,17 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.connor.filemanager.UiState
+import com.connor.filemanager.data.Telemetry
 import com.connor.filemanager.fs.Location
 import com.connor.filemanager.humanSize
 
@@ -87,6 +93,30 @@ fun AppDrawer(
                 subtitle = "SFTP",
                 onClick = { onAddConnection() },
             )
+
+            DrawerSection("Diagnostics")
+            var diag by remember { mutableStateOf(Telemetry.isLoggingEnabled()) }
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Local event log", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "On-device only; off by default, never uploaded",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = diag,
+                    onCheckedChange = {
+                        Telemetry.setLoggingEnabled(context, it)
+                        diag = it
+                    },
+                )
+            }
 
             Spacer(Modifier.height(24.dp))
         }
