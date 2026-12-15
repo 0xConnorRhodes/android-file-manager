@@ -207,6 +207,7 @@ ensure_sftp_fixture() {
         /tmp/sftpvenv-e2e/bin/pip -q install paramiko
     fi
     ASSET_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/assets" && pwd)"
+    mkdir -p /tmp/fm-e2e
     [ -f /tmp/fm-e2e/sftpkey ] || ssh-keygen -t ed25519 -N "" -f /tmp/fm-e2e/sftpkey -q
     setsid /tmp/sftpvenv-e2e/bin/python "$ASSET_DIR/sftp_server.py" \
         >/tmp/sftp_server-e2e.log 2>&1 </dev/null &
