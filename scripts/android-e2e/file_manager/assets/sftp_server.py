@@ -9,7 +9,9 @@ LISTEN = ("127.0.0.1", 2222)
 
 # The served tree is fully synthetic and lives under SANDBOX: "/" resolves
 # there, home is SANDBOX/home/demo, and nothing on the host is reachable.
-SANDBOX = "/tmp/fm-e2e/root"
+# The path is deliberately short so the app's breadcrumb bar fits every
+# crumb on screen (the e2e asserts the connection-name crumb is visible).
+SANDBOX = "/tmp/fme2e"
 HOME_DIR = SANDBOX + "/home/demo"
 
 

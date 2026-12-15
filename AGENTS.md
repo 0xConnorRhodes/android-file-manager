@@ -32,7 +32,7 @@ scripts/
                        # repos carry copies)
     file_manager/      # scenarios 01-10 + handlers/ + assets/
     file_manager/assets/sftp_server.py  # paramiko fixture on 127.0.0.1:2222,
-                       # synthetic sandbox tree under /tmp/fm-e2e/root
+                       # synthetic sandbox tree under /tmp/fme2e
 ```
 
 ## Build
@@ -68,7 +68,7 @@ Scenarios run over adb with uiautomator assertions (vendored lib.sh).
 SFTP scenarios need the fixture server: `01-basics.sh` bootstraps a venv
 with paramiko and starts `assets/sftp_server.py` on 127.0.0.1:2222; the
 emulator reaches it at 10.0.2.2. The fixture serves a synthetic sandbox
-(`/tmp/fm-e2e/root`, home = root/home/demo, user demo/testpass or the
+(`/tmp/fme2e`, home = /tmp/fme2e/home/demo, user demo/testpass or the
 ed25519 key the scenario generates); it creates the tree itself, so no
 host data is ever exposed. `handlers/` is a tiny Gradle project that
 builds throwaway VIEW-handler apps (pdfa/pdfb/imga/imgb/vid/zipx/doc) for
