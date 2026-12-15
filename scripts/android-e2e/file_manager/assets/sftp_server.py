@@ -110,7 +110,13 @@ class ServingSFTPInterface(paramiko.SFTPServerInterface):
     def _resolve(self, path):
         p = path or "/"
         if p.startswith("/"):
-            return os.path.join(SANDBOX, os.path.normpath(p).lstrip("/"))
+            norm = os.path.normpath(p)
+            # Server-issued absolute paths (the app canonicalizes home once,
+            # then navigates with those paths) are already inside the
+            # sandbox; anything else maps inside it.
+            if norm == SANDBOX or norm.startswith(SANDBOX + "/"):
+                return norm
+            return os.path.join(SANDBOX, norm.lstrip("/"))
         if p in ("", "."):
             return self.ROOT
         return os.path.join(self.ROOT, p)
