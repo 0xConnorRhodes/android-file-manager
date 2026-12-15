@@ -1,4 +1,4 @@
-* Standalone: device-local diagnostics, nothing baked into the build
+* Standalone: device-local diagnostics, nothing baked into the build (v26)
 
 The app's old build baked a telemetry endpoint (a CouchDB host, a
 username, and a decrypted-at-build-time password) into every APK via
