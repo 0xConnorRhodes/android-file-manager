@@ -1,11 +1,33 @@
 #!/usr/bin/env python3
-"""Minimal SFTP server on 127.0.0.1:2222 serving the fixture user's home dir."""
+"""Minimal SFTP server on 127.0.0.1:2222 serving a synthetic home dir."""
 import os, socket, threading, time, traceback
 import paramiko
 
 HOST_KEY_PATH = "/tmp/fm-e2e/sftp_hostkey"
 CLIENT_KEY_PATH = "/tmp/fm-e2e/sftpkey"  # client's private key; used to get expected pubkey
 LISTEN = ("127.0.0.1", 2222)
+
+# The served tree is fully synthetic and lives under SANDBOX: "/" resolves
+# there, home is SANDBOX/home/demo, and nothing on the host is reachable.
+SANDBOX = "/tmp/fm-e2e/root"
+HOME_DIR = SANDBOX + "/home/demo"
+
+
+def make_fixture():
+    """Create the sandbox tree deterministically (idempotent)."""
+    for d in [
+        SANDBOX + "/etc", SANDBOX + "/usr", SANDBOX + "/var", SANDBOX + "/tmp",
+        SANDBOX + "/home/demo/projects", SANDBOX + "/home/demo/Music",
+        SANDBOX + "/home/demo/Documents", SANDBOX + "/home/guest",
+    ]:
+        os.makedirs(d, exist_ok=True)
+    for f in [
+        SANDBOX + "/etc/hostname", SANDBOX + "/etc/os-release",
+        HOME_DIR + "/projects/q4-report.txt", HOME_DIR + "/notes.txt",
+    ]:
+        if not os.path.exists(f):
+            with open(f, "w") as fh:
+                fh.write("fixture\n")
 
 def log(*a):
     print(*a, flush=True)
@@ -14,6 +36,8 @@ if not os.path.exists(HOST_KEY_PATH):
     os.system(f"ssh-keygen -t ed25519 -N '' -f {HOST_KEY_PATH} -q")
 
 EXPECTED = paramiko.Ed25519Key.from_private_key_file(CLIENT_KEY_PATH)
+
+make_fixture()
 
 
 def _flags_to_mode(flags):
@@ -69,25 +93,24 @@ class ServingSFTPInterface(paramiko.SFTPServerInterface):
     OP_UNSUPPORTED to everything, which made every SFTP listing (and so
     scenarios 01/02's remote legs) fail right after a successful auth.
 
-    Path model: OS-ABSOLUTE paths pass through (normpath'd), relative paths
-    land in ROOT. This mirrors a plain OpenSSH SFTP server: the user's home
-    is the start folder, but "/" is the real filesystem root, so the app's
-    up-navigation above home (07-sftp-root-up) has real parents to walk and
-    a root listing to render. Before 2026-11-20 every absolute path was
-    chroot-joined under ROOT, which made "/" indistinguishable from home
-    and broke the app's absolute-path model.
+    Path model: RELATIVE paths land in the home dir; absolute paths resolve
+    inside SANDBOX (normpath'd). This mirrors a plain OpenSSH SFTP server
+    from the app's point of view: the user's home is the start folder, but
+    "/" is the server root, so the app's up-navigation above home
+    (07-sftp-root-up) has real parents to walk and a root listing to render.
+    Everything stays inside the sandbox; nothing on the host is reachable.
 
     REALPATH dispatch: paramiko 5.x calls canonicalize(); older versions
     called realpath(). Both resolve the same way. Realpath is what sshj's
     SFTPClient.realpath(".") uses to canonicalize the app's home folder.
     """
 
-    ROOT = os.path.expanduser("~")  # the fixture user's home, like the docstring says
+    ROOT = HOME_DIR
 
     def _resolve(self, path):
         p = path or "/"
         if p.startswith("/"):
-            return os.path.normpath(p)
+            return os.path.join(SANDBOX, os.path.normpath(p).lstrip("/"))
         if p in ("", "."):
             return self.ROOT
         return os.path.join(self.ROOT, p)
