@@ -41,7 +41,7 @@ object Telemetry {
         val v: String = BuildConfig.VERSION_NAME,
     )
 
-    private val json = Json
+    private val json = Json { encodeDefaults = true }
     private val dispatcher = Executors.newSingleThreadExecutor { r ->
         Thread(r, "diagnostics").apply {
             isDaemon = true

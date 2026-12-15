@@ -40,6 +40,7 @@ fun AppDrawer(
     onClose: () -> Unit,
 ) {
     ModalDrawerSheet {
+        val context = LocalContext.current
         Column(Modifier.verticalScroll(rememberScrollState())) {
             // Header
             Row(
