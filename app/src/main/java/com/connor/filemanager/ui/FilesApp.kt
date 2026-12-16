@@ -57,7 +57,7 @@ fun FilesApp(vm: AppViewModel) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse( + pkg + ),
+                    Uri.parse("package:${context.packageName}"),
                 )
                 runCatching { storageLauncher.launch(intent) }
             } else {
