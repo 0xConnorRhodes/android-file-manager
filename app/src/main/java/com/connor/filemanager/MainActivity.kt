@@ -59,7 +59,12 @@ class MainActivity : ComponentActivity() {
                 val audio = remember {
                     applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 }
-                val vm = remember { AppViewModel(registry, repo, engine, panelLocations, sortPrefs, audio) }
+                val vm = remember {
+                    AppViewModel(
+                        registry, repo, engine, panelLocations, sortPrefs, audio,
+                        storageAccess = { StorageAccess.hasAccess(applicationContext) },
+                    )
+                }
                 FilesApp(vm = vm)
             }
         }

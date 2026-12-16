@@ -83,6 +83,7 @@ class AppViewModel(
     private val panelLocations: PanelLocationsRepo,
     private val sortPrefs: SortPrefsRepo,
     audio: AudioManager? = null,
+    private val storageAccess: () -> Boolean = { true },
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(UiState())
@@ -136,8 +137,7 @@ class AppViewModel(
     }
 
     fun checkStoragePermission() {
-        val granted = android.os.Environment.isExternalStorageManager()
-        _ui.value = _ui.value.copy(storagePermissionMissing = !granted)
+        _ui.value = _ui.value.copy(storagePermissionMissing = !storageAccess())
     }
 
     fun setStorageGranted() {

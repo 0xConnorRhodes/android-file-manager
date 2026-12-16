@@ -45,14 +45,24 @@ fun FilesApp(vm: AppViewModel) {
         ActivityResultContracts.StartActivityForResult()
     ) { vm.setStorageGranted() }
 
-    // Ask for All Files Access once when missing.
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { vm.setStorageGranted() }
+
+    // Ask for storage access once when missing. All Files Access is a
+    // system settings screen on API 30+; older versions have no such
+    // screen and grant the legacy runtime permissions instead.
     LaunchedEffect(ui.storagePermissionMissing) {
         if (ui.storagePermissionMissing) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:${context.packageName}"),
-            )
-            runCatching { storageLauncher.launch(intent) }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse( + pkg + ),
+                )
+                runCatching { storageLauncher.launch(intent) }
+            } else {
+                legacyStorageLauncher.launch(com.connor.filemanager.StorageAccess.legacyPermissions)
+            }
         }
     }
 

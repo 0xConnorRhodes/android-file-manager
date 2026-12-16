@@ -1,3 +1,17 @@
+* Storage access on Android 10 and below (v27)
+
+The app crashed at startup on Android 10 and below. The storage
+permission check called Environment.isExternalStorageManager(), which
+only exists on API 30 and up, while the app supports API 26 and up, so
+every launch on API 26 to 29 died in the view model constructor.
+Storage access now goes through a StorageAccess helper: API 30 and
+later keep All Files Access exactly as before, and API 29 and below
+use the legacy runtime permissions instead. The manifest declares
+READ and WRITE_EXTERNAL_STORAGE capped at API 29 and requests legacy
+external storage behaviour, and the grant prompt on those versions
+asks for the runtime permissions rather than opening the All Files
+Access settings screen, which does not exist there.
+
 * Standalone: device-local diagnostics, nothing baked into the build (v26)
 
 The app's old build baked a telemetry endpoint (a CouchDB host, a
