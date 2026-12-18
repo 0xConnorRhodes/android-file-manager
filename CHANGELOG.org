@@ -1,3 +1,12 @@
+* Test media fixtures are generated, not tracked
+<2026-12-17 Thu>
+
+The three wav files the e2e scenarios seed on the device were tracked
+test media, a class the push gate never allows. The scenarios already
+synthesize each file locally when it is missing, so the files are now
+untracked and gitignored. A fresh clone generates its own copies and
+the scenarios run the same. Nothing the scenarios assert changed.
+
 * Storage access on Android 10 and below (v27)
 
 The app crashed at startup on Android 10 and below. The storage
