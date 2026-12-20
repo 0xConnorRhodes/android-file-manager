@@ -8,6 +8,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.schmizz.sshj.SSHClient
 import com.hierynomus.sshj.userauth.keyprovider.OpenSSHKeyV1KeyFile
+import net.schmizz.sshj.DefaultConfig
+import net.schmizz.sshj.SecurityProfile
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider
@@ -53,12 +55,21 @@ class SftpFs(
     }
 
     private fun connect(): SFTPClient {
-        // Android ships a stripped-down BC without X25519/Ed25519; swap in the real one.
+        // Android ships a stripped-down BC without X25519/Ed25519/ML-KEM; swap in
+        // the real one. sshj offers mlkem768x25519-sha256 key exchange only when
+        // its BC ML-KEM implementation is reachable at runtime, so this must run
+        // before the SSHClient is built or the PQ kex is silently omitted.
         if (Security.getProvider("BC")?.javaClass != BouncyCastleProvider::class.java) {
             Security.removeProvider("BC")
             Security.insertProviderAt(BouncyCastleProvider(), 1)
         }
-        val ssh = SSHClient()
+        // DEFAULT is the modern-algorithm profile: Curve25519/ECDH/DH-SHA2 key
+        // exchange (plus mlkem768x25519-sha256 when BC's ML-KEM is reachable),
+        // Ed25519/ECDSA/rsa-sha2 keys, authenticated-encryption ciphers. It drops
+        // SHA-1 RSA signatures, DSA, CBC and 3DES, so servers that only speak
+        // those pre-2013 algorithms no longer connect. Named explicitly rather
+        // than relying on new DefaultConfig() happening to pick it.
+        val ssh = SSHClient(DefaultConfig(SecurityProfile.DEFAULT))
         ssh.timeout = 20_000
         ssh.connectTimeout = 20_000
         // TOFU: accept any key the first time, then pin the stored fingerprint.
@@ -107,14 +118,7 @@ class SftpFs(
      *  "openssh-key-v1" container (BEGIN OPENSSH PRIVATE KEY), which needs
      *  OpenSSHKeyV1KeyFile. Using the wrong one fails auth with the cryptic
      *  "Exhausted available authentication methods". */
-    private fun keyProvider(secret: String): KeyProvider {
-        val trimmed = secret.trim()
-        return if (trimmed.contains("BEGIN OPENSSH PRIVATE KEY")) {
-            OpenSSHKeyV1KeyFile().apply { init(StringReader(trimmed)) }
-        } else {
-            OpenSSHKeyFile().apply { init(StringReader(trimmed)) }
-        }
-    }
+    private fun keyProvider(secret: String): KeyProvider = SftpKeys.parse(secret)
 
     private suspend fun <T> withSftp(block: (SFTPClient) -> T): T = withContext(Dispatchers.IO) {
         try {
@@ -221,6 +225,22 @@ class SftpFs(
     override suspend fun totalSpace(): Long? = null
 
     fun disconnect() = closeQuietly()
+}
+
+/** Paste-key parsing for SFTP connections, kept out of [SftpFs] so it is
+ *  unit-testable without a server. Same split as before the sshj 0.50
+ *  upgrade: the openssh-key-v1 container gets OpenSSHKeyV1KeyFile (Ed25519
+ *  and everything modern ssh-keygen emits), PEM containers get
+ *  OpenSSHKeyFile (PKCS1/PKCS8 RSA, legacy ECDSA). */
+internal object SftpKeys {
+    fun parse(secret: String): KeyProvider {
+        val trimmed = secret.trim()
+        return if (trimmed.contains("BEGIN OPENSSH PRIVATE KEY")) {
+            OpenSSHKeyV1KeyFile().apply { init(StringReader(trimmed)) }
+        } else {
+            OpenSSHKeyFile().apply { init(StringReader(trimmed)) }
+        }
+    }
 }
 
 /** Pure path rules for SFTP locations, kept out of [SftpFs] so they are

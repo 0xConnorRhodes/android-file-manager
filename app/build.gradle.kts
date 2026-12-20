@@ -59,6 +59,10 @@ android {
         resources.excludes += "META-INF/DEPENDENCIES"
         resources.excludes += "META-INF/INDEX.LIST"
         resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        // Bouncy Castle jars each carry META-INF/LICENSE.md (BC 1.87)
+        resources.excludes += "META-INF/LICENSE.md"
+        resources.excludes += "META-INF/BCRSA204.RSA"
+        resources.excludes += "META-INF/BCRSA204.SF"
     }
 }
 
@@ -80,10 +84,13 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
 
-    // SFTP
-    implementation("com.hierynomus:sshj:0.38.0")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+    // SFTP. sshj 0.50 offers mlkem768x25519-sha256 key exchange when Bouncy
+    // Castle 1.87 is on the classpath (its ML-KEM lightweight API lives in
+    // org.bouncycastle.crypto.kems from 1.87; older BC silently drops the
+    // PQ kex). bcpkix pulls bcutil transitively; no other BC artifact needed.
+    implementation("com.hierynomus:sshj:0.50.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     implementation("org.slf4j:slf4j-api:2.0.13")
     implementation("org.slf4j:slf4j-nop:2.0.13")
 
