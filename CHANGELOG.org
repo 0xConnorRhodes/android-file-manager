@@ -1,3 +1,21 @@
+* Post-quantum SFTP key exchange, sshj 0.50
+
+SFTP connections now negotiate the post-quantum hybrid key exchange
+mlkem768x25519-sha256 against servers that offer it (OpenSSH 9.9 and
+later offer it by default), which keeps recorded sessions unreadable to
+a future quantum computer. This rides an upgrade of the SSH library
+(sshj 0.38 to 0.50) and Bouncy Castle (1.78.1 to 1.87), whose ML-KEM
+implementation the key exchange uses on Android. The upgrade also picks
+up sshj's tightened 0.50 defaults: connections offer only modern
+algorithms, so servers that speak only SHA-1 RSA signatures, DSA, CBC
+modes or 3DES no longer connect; servers from roughly the last decade
+are unaffected. Everything else is unchanged: saved connections and
+their host-key pins keep working (the pin format is untouched and a
+pinned connection reconnects without re-trusting), pasted Ed25519, RSA
+and ECDSA keys parse exactly as before, and password auth is the same.
+Post-quantum user keys (ssh-mldsa44-ed25519) are not part of this
+release: no released sshj carries them yet.
+
 * Test media fixtures are generated, not tracked
 <2026-12-17 Thu>
 
