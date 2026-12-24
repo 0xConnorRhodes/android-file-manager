@@ -322,7 +322,7 @@ fun FabSpeedDial(
             }
         }
         // 56dp FAB with 28dp total edge margin: Scaffold pads 16dp, this adds 12dp so the
-        // button clears the cover-display punch hole on the Pixel 9 Pro Fold in landscape.
+        // button clears the cover-display punch hole on the foldable phone in landscape.
         FloatingActionButton(
             onClick = { open = !open },
             modifier = Modifier.padding(12.dp),
