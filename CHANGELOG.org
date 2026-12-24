@@ -194,7 +194,7 @@ lib.sh's e2e_assert_fully_visible and taps Document directly.
 * v20: top bar half taps focus the pane (two-pane)
 <2026-11-22 Sun>
 
-Connor: there was no way to focus the other pane without interacting
+There was no way to focus the other pane without interacting
 with its files. In the wide layout the Scaffold top bar's non-button
 background now focuses the pane on the tapped half (left half → pane 0,
 right half → pane 1); the Option A breadcrumb fill and the title move
@@ -228,7 +228,7 @@ postures with status-bar contrast assertions; unit tests 74 green.
 <2026-11-21 Sat>
 
 Unfolded, both panes showed identical breadcrumb bars and the only
-active-pane hint was crumb bolding, which Connor couldn't see. His pick
+active-pane hint was crumb bolding. The pick
 from the mockups (Option A, filled bar): the ACTIVE pane's breadcrumb bar
 fills with primaryContainer and its labels, chevrons, divider, and
 up-arrow draw in onPrimaryContainer tones; the inactive pane keeps
@@ -318,7 +318,7 @@ W/2 (screen center).
 * v17: FIX, tap did nothing on real devices (package visibility)
 <2026-11-16 Sun>
 
-Connor's field report: every tap (PDF, image, anything) showed the
+Field report: every tap (PDF, image, anything) showed the
 "no app can open this file type" sheet instead of opening, and the
 Open-as options were dead. Root cause: Android 11+ package visibility.
 Without a <queries> declaration, queryIntentActivities hides ALL
@@ -428,11 +428,11 @@ the FAB moves up, same as for the selection bar.
   playback. Scrubbing is sheet-only; the mini bar's progress line is a
   display-only indicator.
 - Multi-select keeps the player visible, stacked above the selection action
-  bar (Connor's pick over hiding it). When no selection is active the player
+  bar (kept visible rather than hidden). When no selection is active the player
   docks at the very bottom edge above the OpsOverlay transfer card.
 - Background: in-app only. ON_STOP (home, app switch, screen off) pauses;
   ON_PAUSE deliberately not used so in-app dialogs and the share sheet don't
-  interrupt. No foreground service, no notification. Audio focus requested
+  interrupt. No foreground service, no notification. Audio focus is taken
   (USAGE_MEDIA/MUSIC, AUDIOFOCUS_GAIN); non-duck losses pause playback.
 - Local files only: remote (SFTP) audio taps get a "not supported yet"
   snackbar, gated the same way shareableEntries gates Share. Corrupt
