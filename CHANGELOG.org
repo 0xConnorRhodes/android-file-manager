@@ -1,4 +1,4 @@
-* Post-quantum SFTP key exchange, sshj 0.50 (v28)
+* Post-quantum SFTP key exchange, sshj 0.50 (v29)
 
 SFTP connections now negotiate the post-quantum hybrid key exchange
 mlkem768x25519-sha256 against servers that offer it (OpenSSH 9.9 and
